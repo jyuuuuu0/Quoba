@@ -43,6 +43,8 @@ const idleAnswer: AnswerState = { phase: 'idle', text: '', citations: [] }
 
 // Each run() gets its own id; responses from an older run are ignored, whatever the query text.
 let currentRun = 0
+// Set when a search ran before the index was ready, so its results can be filled in afterwards.
+let ranBeforeReady = false
 
 export const useSearch = create<SearchState>((set, get) => ({
   query: '',
@@ -71,6 +73,7 @@ export const useSearch = create<SearchState>((set, get) => ({
     set({ query, loading: true, error: undefined, unsearched: [], selection: undefined, answer: idleAnswer })
 
     const request = { query, filters: get().filters }
+    ranBeforeReady = useEngine.getState().status.state !== 'ready'
     // Search results never need sign-in; the AI answer starts alongside them when signed in.
     // AI answers cannot be limited to my own messages, so "said by me" shows results only.
     if (useEngine.getState().auth.signedIn && !request.filters.saidByMe) {
@@ -111,6 +114,31 @@ export const useSearch = create<SearchState>((set, get) => ({
     }
   }
 }))
+
+/**
+ * When indexing finishes, refresh the results of a search made while it was running. Only the
+ * result list is fetched again: the AI answer and the user's selection stay as they are.
+ */
+useEngine.subscribe((state, previous) => {
+  if (state.status.state !== 'ready' || previous.status.state === 'ready' || !ranBeforeReady) return
+  const { query, filters, loading } = useSearch.getState()
+  if (!query.trim() || loading) return
+  ranBeforeReady = false
+  const run = currentRun
+  api
+    .invoke('search:run', { query, filters })
+    .then((response) => {
+      if (run !== currentRun) return
+      useSearch.setState((current) => ({
+        hits: response.hits,
+        partial: response.unsearched.length > 0,
+        unsearched: response.unsearched,
+        selection:
+          current.selection ?? (response.hits[0] ? { kind: 'hit', hit: response.hits[0] } : undefined)
+      }))
+    })
+    .catch(() => undefined)
+})
 
 api.on('answer', ({ requestId, event }) => {
   const { answer } = useSearch.getState()
