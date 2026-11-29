@@ -6,6 +6,7 @@ import type { InvokeChannel, QuobaEvents, QuobaInvoke } from '@shared/ipc'
 import { SHORTCUT_ACTIONS } from '@shared/settings'
 import { SOURCE_IDS } from '@shared/sources'
 import type { EngineClient } from './engine'
+import { describeAccount, ghCliToken } from './github'
 import type { PromiseStore } from './promise-store'
 import type { Secrets } from './secrets'
 import type { SettingsStore } from './settings-store'
@@ -124,10 +125,7 @@ export function registerIpc({
   // Each token change finishes saving, restarting and configuring before the next one starts,
   // so a later change cannot kill the engine an earlier one is still configuring.
   let tokenUpdates: Promise<void> = Promise.resolve()
-  handle('sources:setToken', (params) => {
-    const { token } = z
-      .object({ sourceId: z.literal('github'), token: z.string().max(400).nullable() })
-      .parse(params)
+  const applyGithubToken = (token: string | null): Promise<void> => {
     const update = tokenUpdates.then(async () => {
       secrets.set('GITHUB_TOKEN', token)
       await engine.restart(secrets.env())
@@ -135,6 +133,23 @@ export function registerIpc({
     })
     tokenUpdates = update.catch(() => undefined)
     return update
+  }
+  handle('sources:setToken', (params) => {
+    const { token } = z
+      .object({ sourceId: z.literal('github'), token: z.string().max(400).nullable() })
+      .parse(params)
+    return applyGithubToken(token)
+  })
+  handle('github:connect', async (params) => {
+    const { token: typed } = z.object({ token: z.string().trim().max(400).optional() }).parse(params ?? {})
+    const saved = secrets.get('GITHUB_TOKEN')
+    const fromCli = typed || saved ? undefined : await ghCliToken()
+    const token = typed || saved || fromCli
+    if (!token) return { status: 'needs-login' } as const
+    const result = await describeAccount(token, fromCli ? 'gh' : 'token')
+    // Keep a token only once GitHub accepted it; the engine reads it from its environment.
+    if (result.status === 'connected' && token !== saved) await applyGithubToken(token)
+    return result
   })
 
   handle('auth:status', () => engine.request('authStatus', {}))
