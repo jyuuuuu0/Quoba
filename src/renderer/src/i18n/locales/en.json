@@ -149,8 +149,8 @@
     "failed": "Search didn't work. Check Sources and try again.",
     "noResults": "Nothing found. Try different words or widen the filters.",
     "notes": {
-      "indexing": "Still indexing your sources — results will fill in as it finishes.",
-      "indexingProgress": "Still indexing ({{processed}} of {{total}}) — results will fill in as it finishes.",
+      "indexing": "Still indexing your sources — results refresh automatically when it finishes.",
+      "indexingProgress": "Still indexing ({{processed}} of {{total}}) — results refresh automatically when it finishes.",
       "starting": "The search engine is still starting.",
       "indexError": "Indexing failed, so some content is not searchable yet: {{error}}",
       "skipped": "Skipped {{source}}: {{reason}}"
