@@ -1,5 +1,11 @@
 import { create } from 'zustand'
-import type { AnswerCitation, AnswerErrorCode, SearchFilters, SearchHit } from '@shared/engine'
+import type {
+  AnswerCitation,
+  AnswerErrorCode,
+  SearchFilters,
+  SearchHit,
+  UnsearchedSource
+} from '@shared/engine'
 import { api } from '@/lib/api'
 import { useEngine } from './engine'
 import { useNavigation } from './navigation'
@@ -13,6 +19,8 @@ export interface AnswerState {
   progress?: string
   citations: AnswerCitation[]
   error?: AnswerErrorCode
+  /** AutoRAG's own message, shown small under the friendly one so a failure can be diagnosed. */
+  detail?: string
 }
 
 interface SearchState {
@@ -20,6 +28,7 @@ interface SearchState {
   filters: SearchFilters
   hits: SearchHit[]
   partial: boolean
+  unsearched: UnsearchedSource[]
   loading: boolean
   error?: string
   answer: AnswerState
@@ -40,6 +49,7 @@ export const useSearch = create<SearchState>((set, get) => ({
   filters: {},
   hits: [],
   partial: false,
+  unsearched: [],
   loading: false,
   answer: idleAnswer,
   setQuery: (query) => set({ query }),
@@ -58,7 +68,7 @@ export const useSearch = create<SearchState>((set, get) => ({
     const run = ++currentRun
     const previous = get().answer.requestId
     if (previous) void api.invoke('answer:cancel', { requestId: previous })
-    set({ query, loading: true, error: undefined, selection: undefined, answer: idleAnswer })
+    set({ query, loading: true, error: undefined, unsearched: [], selection: undefined, answer: idleAnswer })
 
     const request = { query, filters: get().filters }
     // Search results never need sign-in; the AI answer starts alongside them when signed in.
@@ -85,13 +95,19 @@ export const useSearch = create<SearchState>((set, get) => ({
       set((state) => ({
         hits: response.hits,
         partial: response.unsearched.length > 0,
+        unsearched: response.unsearched,
         loading: false,
         // Keep a citation the user picked while results were loading; otherwise show the top hit.
         selection: state.selection ?? (response.hits[0] ? { kind: 'hit', hit: response.hits[0] } : undefined)
       }))
     } catch (error) {
       if (run !== currentRun) return
-      set({ loading: false, hits: [], error: error instanceof Error ? error.message : String(error) })
+      set({
+        loading: false,
+        hits: [],
+        unsearched: [],
+        error: error instanceof Error ? error.message : String(error)
+      })
     }
   }
 }))
@@ -116,7 +132,9 @@ api.on('answer', ({ requestId, event }) => {
       })
       break
     case 'error':
-      useSearch.setState({ answer: { ...answer, phase: 'error', error: event.code, progress: undefined } })
+      useSearch.setState({
+        answer: { ...answer, phase: 'error', error: event.code, detail: event.message, progress: undefined }
+      })
       break
   }
 })

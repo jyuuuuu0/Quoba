@@ -134,8 +134,14 @@
     ],
     "noSources": "Connect a chat app, your mail or a folder to start searching.",
     "failed": "Search didn't work. Check Sources and try again.",
-    "noResults": "Nothing found. Try other words or widen the filters.",
-    "partial": "Some sources were busy and skipped. Results may be incomplete."
+    "noResults": "Nothing found. Try different words or widen the filters.",
+    "notes": {
+      "indexing": "Still indexing your sources — results will fill in as it finishes.",
+      "indexingProgress": "Still indexing ({{processed}} of {{total}}) — results will fill in as it finishes.",
+      "starting": "The search engine is still starting.",
+      "indexError": "Indexing failed, so some content is not searchable yet: {{error}}",
+      "skipped": "Skipped {{source}}: {{reason}}"
+    }
   },
   "answer": {
     "label": "Answer",
