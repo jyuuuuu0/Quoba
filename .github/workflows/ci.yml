@@ -18,8 +18,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      # lock 파일에 @autorag/librarian이 아직 없어서 npm ci 대신 npm install 사용
-      - run: npm install
+      - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: npm run lint
