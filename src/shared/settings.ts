@@ -50,6 +50,8 @@ export interface Settings {
   globalShortcut: string | null
   sources: Partial<Record<SourceId, SourceSettings>>
   onboarded: boolean
+  /** Set once the default folders (Documents, Desktop, Downloads) were added, so removing them sticks. */
+  folderDefaultsApplied: boolean
 }
 
 export function defaultSettings(language: Language): Settings {
@@ -61,7 +63,8 @@ export function defaultSettings(language: Language): Settings {
     shortcuts: { ...DEFAULT_SHORTCUTS },
     globalShortcut: DEFAULT_GLOBAL_SHORTCUT,
     sources: {},
-    onboarded: false
+    onboarded: false,
+    folderDefaultsApplied: false
   }
 }
 
