@@ -186,7 +186,6 @@
     "needNames": "Add the names you use in chats so Quoba knows which messages are yours.",
     "addNames": "Add my names",
     "failed": "Couldn't collect promises. Check Sources and try again.",
-    "empty": "No promises found yet.",
     "markDone": "Mark as done",
     "dismiss": "Not a promise",
     "due": "Due {{date}}",
@@ -196,13 +195,47 @@
       "later": "Later",
       "noDate": "No date",
       "done": "Done"
-    }
+    },
+    "emptyTitle": "No promises found yet",
+    "emptyBody": "Things you said you would do — \"I will send it tomorrow\", \"I will sort out the slides\" — are collected here from your chats and mail, with their deadlines.",
+    "examples": [
+      {
+        "text": "I will send the slides by Friday",
+        "due": "Fri"
+      },
+      {
+        "text": "I will book the study room",
+        "due": "Tomorrow"
+      }
+    ]
   },
   "timeline": {
     "intro": "Pick a topic to see who said what about it, in order.",
     "label": "Topic",
     "placeholder": "A topic, e.g. presentation date",
-    "empty": "Nothing dated found for this topic."
+    "idleTitle": "Follow one topic over time",
+    "idleBody": "Type a topic and Quoba lines up what everyone said about it across all your apps, day by day — handy for seeing how a plan changed.",
+    "topics": ["presentation date", "meeting place", "budget"],
+    "preview": [
+      {
+        "day": "Nov 18",
+        "who": "Minji",
+        "text": "Shall we present on the 25th?"
+      },
+      {
+        "day": "Nov 19",
+        "who": "Me",
+        "text": "The 25th clashes with my exam, how about the 27th?",
+        "me": true
+      },
+      {
+        "day": "Nov 20",
+        "who": "Minji",
+        "text": "OK, the 27th it is."
+      }
+    ],
+    "emptyTitle": "Nothing dated about this topic",
+    "emptyBody": "No messages with a date matched. Try a shorter topic or a different word."
   },
   "settings": {
     "sections": {
