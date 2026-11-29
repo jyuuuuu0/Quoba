@@ -89,10 +89,18 @@ function normalizeName(name: string): string {
   return name.toLowerCase().replace(/\s+/g, '')
 }
 
+/**
+ * Whether a message author is the user. People go by different names in each app, so any of
+ * their names counts. Mail authors look like `Name <me@example.com>`: a saved address or a saved
+ * display name matches either part.
+ */
 export function isMyName(author: string | undefined, myNames: readonly string[]): boolean {
   if (!author) return false
-  const normalized = normalizeName(author)
-  return myNames.some((name) => name.trim() !== '' && normalizeName(name) === normalized)
+  const email = /<([^>]+)>/.exec(author)?.[1]
+  const display = email ? author.replace(/<[^>]+>/, '').replace(/["']/g, '') : author
+  const candidates = [display, email].filter((part): part is string => !!part && part.trim() !== '')
+  const normalized = candidates.map(normalizeName)
+  return myNames.some((name) => name.trim() !== '' && normalized.includes(normalizeName(name)))
 }
 
 export function toSearchHit(result: RawResult, myNames: readonly string[]): SearchHit {
