@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isMyName, resolveSourceId, toCitation, toSearchHit } from './normalize'
+import { isMyName, resolveSourceId, toCitation, toSearchHit, toSourceId } from './normalize'
 
 describe('resolveSourceId', () => {
   it('uses the datasource alias when it is a Quoba source', () => {
@@ -102,5 +102,15 @@ describe('toCitation', () => {
       location: '/kakaotalk/팀플 4조',
       sourceId: 'kakaotalk'
     })
+  })
+})
+
+describe('toSourceId', () => {
+  it('keeps Quoba source ids and maps templates and local methods', () => {
+    expect(toSourceId('discord')).toBe('discord')
+    expect(toSourceId('kakao')).toBe('kakaotalk')
+    expect(toSourceId('mailcrawl')).toBe('mail')
+    expect(toSourceId('minsync')).toBe('files')
+    expect(toSourceId('something-new')).toBe('something-new')
   })
 })

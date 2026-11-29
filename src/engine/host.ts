@@ -7,12 +7,19 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import type { AnswerEvent, EngineStatus, PromiseItem, SearchResponse, SourceProbe } from '@shared/engine'
+import type {
+  AnswerEvent,
+  EngineStatus,
+  PromiseItem,
+  SearchResponse,
+  SourceProbe,
+  UnsearchedSource
+} from '@shared/engine'
 import type { Settings } from '@shared/settings'
 import { isSourceId } from '@shared/sources'
 import { DazziAuth } from './auth'
 import { buildDatasources, buildProbeDatasources, buildSearchPaths, narrowToSources } from './config'
-import { toCitation, toSearchHit, type RawAnswerResult, type RawResult } from './normalize'
+import { toCitation, toSearchHit, toSourceId, type RawAnswerResult, type RawResult } from './normalize'
 import { extractDue, isPromise, PROMISE_QUERIES } from './promises'
 import type { EngineEvent, EngineMethod, EngineMethods, EngineRequest, EngineResponse } from './protocol'
 
@@ -117,10 +124,20 @@ async function search(params: EngineMethods['search']['params']): Promise<Search
   const filters = params.filters ?? {}
   const limit = params.limit ?? 30
   const sources = filters.sources ?? []
+  // AutoRAG rejects the whole search if one selected id is not a running datasource (for example a
+  // chat app that failed to start), so search the ones it knows and report the rest as skipped.
+  const known = new Set(runtime.listDatasources().map((datasource) => datasource.datasourceId))
+  const wanted = sources.filter((id) => id !== 'files')
+  const skipped: UnsearchedSource[] = wanted
+    .filter((id) => !known.has(id))
+    .map((source) => ({ source, reason: 'not running' }))
   const selection =
     sources.length > 0
-      ? { datasourceIds: sources.filter((id) => id !== 'files'), local: sources.includes('files') }
+      ? { datasourceIds: wanted.filter((id) => known.has(id)), local: sources.includes('files') }
       : undefined
+  if (selection && selection.datasourceIds.length === 0 && !selection.local) {
+    return { query: params.query, hits: [], unsearched: skipped, stale: false }
+  }
   const { results, unsearched } = await runtime.searchSelected(params.query, selection, {
     // "Said by me" filters after retrieval, so fetch more to keep enough hits.
     topK: filters.saidByMe ? limit * 3 : limit,
@@ -132,7 +149,10 @@ async function search(params: EngineMethods['search']['params']): Promise<Search
   return {
     query: params.query,
     hits: hits.slice(0, limit),
-    unsearched: unsearched.map((surface) => surface.surface),
+    unsearched: [
+      ...skipped,
+      ...unsearched.map((surface) => ({ source: toSourceId(surface.surface), reason: surface.reason }))
+    ],
     stale: false
   }
 }

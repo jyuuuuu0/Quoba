@@ -67,6 +67,18 @@ export function resolveSourceId(datasourceId: unknown, location: string): Source
   return byTemplate?.id ?? 'files'
 }
 
+/**
+ * Maps an AutoRAG retrieval surface (a datasource id, or a local method such as `minsync`) to a
+ * Quoba source id. Unknown surfaces are returned as they are, so nothing skipped goes unreported.
+ */
+export function toSourceId(surface: string): string {
+  if (isSourceId(surface)) return surface
+  const byTemplate = SOURCES.find((source) => source.template === surface)
+  if (byTemplate) return byTemplate.id
+  if (/^(local|minsync|grep|files?|filesystem|everything|fsearch)\b/i.test(surface)) return 'files'
+  return surface
+}
+
 function fileName(location: string): string {
   const parts = location.split(/[/\\]/).filter(Boolean)
   return parts.at(-1) ?? location
