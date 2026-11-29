@@ -9,6 +9,7 @@ import { useSettings } from '@/stores/settings'
 import { useSources } from '@/stores/sources'
 
 const NO_REPOS: string[] = []
+const REPO_NAME = /^[\w.-]+\/[\w.-]+$/
 
 const inputClass =
   'h-[30px] w-full rounded-control border border-line-strong bg-field px-2.5 text-base text-fg outline-none placeholder:text-fg-subtle focus:border-fg-faint'
@@ -26,6 +27,8 @@ export function GithubSetup(): React.JSX.Element {
   const [token, setToken] = useState('')
   const [picked, setPicked] = useState<string[]>(saved)
   const [filter, setFilter] = useState('')
+  // Repositories typed in by name: the list only holds the 300 most recently pushed.
+  const [added, setAdded] = useState<string[]>([])
 
   const connect = async (typed?: string): Promise<void> => {
     setConnecting(true)
@@ -42,10 +45,20 @@ export function GithubSetup(): React.JSX.Element {
   const repos = useMemo(() => {
     if (connection?.status !== 'connected') return []
     // Keep repositories chosen earlier visible even if they are no longer in the first 300.
-    const all = [...new Set([...saved, ...connection.repos])]
+    const all = [...new Set([...added, ...saved, ...connection.repos])]
     const query = filter.trim().toLowerCase()
     return query ? all.filter((repo) => repo.toLowerCase().includes(query)) : all
-  }, [connection, saved, filter])
+  }, [connection, saved, added, filter])
+
+  // The filter box doubles as "add by name": a full owner/repo that is not listed can be added.
+  const typed = filter.trim()
+  const canAdd = REPO_NAME.test(typed) && !repos.some((repo) => repo.toLowerCase() === typed.toLowerCase())
+  const addTyped = (): void => {
+    if (!canAdd) return
+    setAdded((list) => [typed, ...list])
+    setPicked((list) => [...list, typed])
+    setFilter('')
+  }
 
   if (connection?.status === 'connected') {
     return (
@@ -53,13 +66,26 @@ export function GithubSetup(): React.JSX.Element {
         <p className="m-0 text-sm text-fg-muted">
           {t('sources.github.connectedAs', { login: connection.login })}
         </p>
-        <input
-          className={inputClass}
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          placeholder={t('sources.github.filter')}
-          aria-label={t('sources.github.filter')}
-        />
+        <div className="flex gap-2">
+          <input
+            className={inputClass}
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                addTyped()
+              }
+            }}
+            placeholder={t('sources.github.filter')}
+            aria-label={t('sources.github.filter')}
+          />
+          {canAdd && (
+            <Button size="sm" onClick={addTyped}>
+              {t('sources.github.addByName', { repo: typed })}
+            </Button>
+          )}
+        </div>
         <ul className="scroll-thin m-0 flex max-h-56 list-none flex-col overflow-y-auto rounded-control border border-line p-1">
           {repos.map((repo) => {
             const on = picked.includes(repo)

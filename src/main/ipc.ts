@@ -125,11 +125,16 @@ export function registerIpc({
   // Each token change finishes saving, restarting and configuring before the next one starts,
   // so a later change cannot kill the engine an earlier one is still configuring.
   let tokenUpdates: Promise<void> = Promise.resolve()
+  // The token the running engine was fully configured with (`undefined`: an apply did not finish).
+  // The engine starts with the saved token; connecting again after a failed apply retries it.
+  let appliedToken: string | null | undefined = secrets.get('GITHUB_TOKEN') ?? null
   const applyGithubToken = (token: string | null): Promise<void> => {
     const update = tokenUpdates.then(async () => {
+      appliedToken = undefined
       secrets.set('GITHUB_TOKEN', token)
       await engine.restart(secrets.env())
       await engine.request('configure', { settings: store.get() })
+      appliedToken = token
     })
     tokenUpdates = update.catch(() => undefined)
     return update
@@ -148,7 +153,7 @@ export function registerIpc({
     if (!token) return { status: 'needs-login' } as const
     const result = await describeAccount(token, fromCli ? 'gh' : 'token')
     // Keep a token only once GitHub accepted it; the engine reads it from its environment.
-    if (result.status === 'connected' && token !== saved) await applyGithubToken(token)
+    if (result.status === 'connected' && token !== appliedToken) await applyGithubToken(token)
     return result
   })
 
