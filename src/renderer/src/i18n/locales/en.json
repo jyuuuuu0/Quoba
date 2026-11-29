@@ -77,7 +77,7 @@
       "notion": "Pages in your workspace",
       "obsidian": "A vault folder",
       "github": "Issues, pull requests and comments",
-      "files": "Documents, PDFs, slides and HWP in chosen folders",
+      "files": "Documents, Desktop and Downloads are searched by default. Add or remove folders any time.",
       "rss": "Articles from feeds you follow",
       "lark": "Lark chats and docs",
       "browser": "Pages you visited (needs Hister)"
