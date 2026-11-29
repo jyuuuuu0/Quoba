@@ -27,7 +27,9 @@ export class SettingsStore {
     if (settings.folderDefaultsApplied) return settings
     const files = settings.sources.files
     const next: Settings = { ...settings, folderDefaultsApplied: true }
-    if (!files?.paths?.length) {
+    // `enabled: false` means the user turned files off (or removed every folder): leave it off.
+    // Only a fresh install, where files was never configured, gets the defaults.
+    if (files === undefined) {
       const paths = (['documents', 'desktop', 'downloads'] as const)
         .map((name) => {
           try {
@@ -37,7 +39,7 @@ export class SettingsStore {
           }
         })
         .filter((path): path is string => path !== undefined && existsSync(path))
-      if (paths.length > 0) next.sources = { ...settings.sources, files: { ...files, enabled: true, paths } }
+      if (paths.length > 0) next.sources = { ...settings.sources, files: { enabled: true, paths } }
     }
     try {
       this.save(next)

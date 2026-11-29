@@ -92,11 +92,15 @@ export function Select({
       <button
         id={id}
         type="button"
+        // Focus stays on this button while arrows move through the list, so it is the combobox
+        // and points screen readers at the active option.
+        role="combobox"
         disabled={disabled}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
+        aria-activedescendant={open ? `${listId}-${active}` : undefined}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
         className={clsx(
@@ -115,7 +119,6 @@ export function Select({
         <ul
           id={listId}
           role="listbox"
-          aria-activedescendant={`${listId}-${active}`}
           className="absolute top-[calc(100%+4px)] right-0 left-0 z-50 m-0 flex list-none flex-col rounded-control border border-line-strong bg-raised p-1"
         >
           {options.map((option, index) => {

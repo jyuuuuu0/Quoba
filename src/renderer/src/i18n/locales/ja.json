@@ -89,7 +89,7 @@
       "connect": "GitHub を接続",
       "connecting": "接続中…",
       "connectedAs": "{{login}} として接続しました。Issue と PR を検索するリポジトリを選んでください。",
-      "filter": "リポジトリを検索",
+      "filter": "検索、または owner/repo を入力して追加",
       "noRepos": "一致するリポジトリがありません。",
       "pickedCount_other": "{{count}} 件選択",
       "saved": "検索中のリポジトリ: {{repos}}",
@@ -98,7 +98,8 @@
         "needs-login": "ターミナルで gh auth login を実行して GitHub CLI に一度ログインしてから、もう一度「接続」を押してください。下にアクセストークンを貼り付けることもできます。",
         "invalid-token": "GitHub がこのトークンを受け付けませんでした。確認してもう一度お試しください。",
         "network": "GitHub に接続できませんでした。インターネット接続を確認してください。"
-      }
+      },
+      "addByName": "{{repo}} を追加"
     },
     "rss": {
       "feeds": "フィードURL（1行に1つ）"
@@ -147,8 +148,8 @@
     "failed": "検索できませんでした。ソースを確認して再試行してください。",
     "noResults": "見つかりませんでした。別の言葉で探すか、フィルタを広げてください。",
     "notes": {
-      "indexing": "まだソースをインデックス中です。終わると結果が表示されます。",
-      "indexingProgress": "まだインデックス中です（{{processed}}/{{total}}）。終わると結果が表示されます。",
+      "indexing": "まだソースをインデックス中です。終わると結果が自動で更新されます。",
+      "indexingProgress": "まだインデックス中です（{{processed}}/{{total}}）。終わると結果が自動で更新されます。",
       "starting": "検索エンジンを起動しています。",
       "indexError": "インデックスに失敗したため、まだ検索できない内容があります: {{error}}",
       "skipped": "{{source}} は検索できませんでした: {{reason}}"
