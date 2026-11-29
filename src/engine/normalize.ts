@@ -97,7 +97,13 @@ function normalizeName(name: string): string {
 export function isMyName(author: string | undefined, myNames: readonly string[]): boolean {
   if (!author) return false
   const email = /<([^>]+)>/.exec(author)?.[1]
-  const display = email ? author.replace(/<[^>]+>/, '').replace(/["']/g, '') : author
+  // Strip only quotes around the display name, so names like O'Connor stay intact.
+  const display = email
+    ? author
+        .replace(/<[^>]+>/, '')
+        .trim()
+        .replace(/^["']+|["']+$/g, '')
+    : author
   const candidates = [display, email].filter((part): part is string => !!part && part.trim() !== '')
   const normalized = candidates.map(normalizeName)
   return myNames.some((name) => name.trim() !== '' && normalized.includes(normalizeName(name)))
