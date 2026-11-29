@@ -18,7 +18,8 @@
     "notSet": "설정 안 됨"
   },
   "language": {
-    "label": "언어"
+    "label": "언어",
+    "system": "시스템 설정"
   },
   "nav": {
     "label": "메인",
@@ -209,8 +210,6 @@
     },
     "general": {
       "languageHelp": "메뉴, 버튼, 날짜에 적용돼요. 메시지는 원래 언어 그대로 보여요.",
-      "followSystem": "시스템 언어 따라가기",
-      "followSystemHelp": "컴퓨터 언어가 바뀌면 자동으로 바꿔요.",
       "launchAtLogin": "로그인 시 실행",
       "launchAtLoginHelp": "새 메시지를 백그라운드에서 계속 색인해요.",
       "names": "채팅에서 쓰는 내 이름",

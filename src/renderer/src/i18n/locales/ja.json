@@ -18,7 +18,8 @@
     "notSet": "未設定"
   },
   "language": {
-    "label": "言語"
+    "label": "言語",
+    "system": "システム設定"
   },
   "nav": {
     "label": "メイン",
@@ -209,8 +210,6 @@
     },
     "general": {
       "languageHelp": "メニュー、ボタン、日付に適用されます。メッセージは元の言語のまま表示されます。",
-      "followSystem": "システムの言語に従う",
-      "followSystemHelp": "コンピューターの言語が変わると自動で切り替えます。",
       "launchAtLogin": "ログイン時に起動",
       "launchAtLoginHelp": "新しいメッセージをバックグラウンドでインデックスし続けます。",
       "names": "チャットで使っている自分の名前",
