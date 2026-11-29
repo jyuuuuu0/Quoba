@@ -69,7 +69,9 @@ async function configure(next: Settings): Promise<void> {
   const chosen = buildSearchPaths(next)
   const searchPaths = chosen.length > 0 ? chosen : [emptyRoot]
   if (!existsSync(configPath)) lib.writeDefaultConfig(configPath, { searchPaths }, { env, cwd: autoragHome })
-  const raw = lib.readRawConfigObject(configPath)
+  // writeDefaultConfig pins the AI provider that was available when the file was created
+  // (OpenRouter before sign-in). Drop those pins so AutoRAG picks Dazzi once the user signs in.
+  const { jev: _jev, queryDecomposition: _queryDecomposition, ...raw } = lib.readRawConfigObject(configPath)
   lib.writeConfigObject(configPath, { ...raw, searchPaths, datasources: buildDatasources(next) })
   lite = lib.createAutoRAGLite({ env, cwd: autoragHome })
   if (status.state === 'starting') setStatus({ state: 'ready' })
