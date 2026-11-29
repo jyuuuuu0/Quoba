@@ -84,8 +84,20 @@
     },
     "github": {
       "token": "GitHubアクセストークン",
-      "tokenPlaceholder": "アクセストークン（システムのキーチェーンに保存）",
-      "repos": "リポジトリ"
+      "tokenPlaceholder": "またはアクセストークンを貼り付け（システムのキーチェーンに保存）",
+      "connect": "GitHub を接続",
+      "connecting": "接続中…",
+      "connectedAs": "{{login}} として接続しました。Issue と PR を検索するリポジトリを選んでください。",
+      "filter": "リポジトリを検索",
+      "noRepos": "一致するリポジトリがありません。",
+      "pickedCount_other": "{{count}} 件選択",
+      "saved": "検索中のリポジトリ: {{repos}}",
+      "useToken": "接続",
+      "errors": {
+        "needs-login": "ターミナルで gh auth login を実行して GitHub CLI に一度ログインしてから、もう一度「接続」を押してください。下にアクセストークンを貼り付けることもできます。",
+        "invalid-token": "GitHub がこのトークンを受け付けませんでした。確認してもう一度お試しください。",
+        "network": "GitHub に接続できませんでした。インターネット接続を確認してください。"
+      }
     },
     "rss": {
       "feeds": "フィードURL（1行に1つ）"
