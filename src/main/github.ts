@@ -36,13 +36,14 @@ export async function describeAccount(token: string, via: 'gh' | 'token'): Promi
     if (user.status === 401 || user.status === 403) return { status: 'invalid-token' }
     if (!user.body) return { status: 'network' }
     const repos: string[] = []
-    // Three pages (300 repositories) is plenty to pick from; the rest can be typed in.
+    // Three pages (300 repositories) is plenty to pick from; others can be typed in by name.
     for (let page = 1; page <= 3; page += 1) {
       const result = await get<{ full_name: string }[]>(
         `/user/repos?per_page=100&sort=pushed&page=${page}`,
         token
       )
-      if (!result.body) break
+      // A failed page is an error, not an empty list: say so instead of showing a partial list.
+      if (!result.body) return { status: 'network' }
       repos.push(...result.body.map((repo) => repo.full_name))
       if (result.body.length < 100) break
     }

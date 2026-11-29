@@ -89,7 +89,7 @@
       "connect": "Connect GitHub",
       "connecting": "Connecting…",
       "connectedAs": "Connected as {{login}}. Pick the repositories whose issues and pull requests to search.",
-      "filter": "Filter repositories",
+      "filter": "Filter, or type owner/repo to add one",
       "noRepos": "No matching repositories.",
       "pickedCount_one": "{{count}} selected",
       "pickedCount_other": "{{count}} selected",
@@ -99,7 +99,8 @@
         "needs-login": "Sign in once with the GitHub CLI (run gh auth login in a terminal) and press Connect again — or paste an access token below.",
         "invalid-token": "GitHub did not accept that token. Check it and try again.",
         "network": "Could not reach GitHub. Check your internet connection."
-      }
+      },
+      "addByName": "Add {{repo}}"
     },
     "rss": {
       "feeds": "Feed URLs, one per line"
@@ -150,8 +151,8 @@
     "failed": "Search didn't work. Check Sources and try again.",
     "noResults": "Nothing found. Try different words or widen the filters.",
     "notes": {
-      "indexing": "Still indexing your sources — results will fill in as it finishes.",
-      "indexingProgress": "Still indexing ({{processed}} of {{total}}) — results will fill in as it finishes.",
+      "indexing": "Still indexing your sources — results refresh automatically when it finishes.",
+      "indexingProgress": "Still indexing ({{processed}} of {{total}}) — results refresh automatically when it finishes.",
       "starting": "The search engine is still starting.",
       "indexError": "Indexing failed, so some content is not searchable yet: {{error}}",
       "skipped": "Skipped {{source}}: {{reason}}"
