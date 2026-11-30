@@ -145,7 +145,11 @@ export function registerIpc({
       .parse(params)
     return applyGithubToken(token)
   })
+  // Only the latest connect may save and apply its token, so the account on screen and the token
+  // the engine uses always come from the same attempt.
+  let latestConnect = 0
   handle('github:connect', async (params) => {
+    const attempt = ++latestConnect
     const { token: typed } = z.object({ token: z.string().trim().max(400).optional() }).parse(params ?? {})
     const saved = secrets.get('GITHUB_TOKEN')
     const fromCli = typed || saved ? undefined : await ghCliToken()
@@ -153,6 +157,7 @@ export function registerIpc({
     if (!token) return { status: 'needs-login' } as const
     const result = await describeAccount(token, fromCli ? 'gh' : 'token')
     // Keep a token only once GitHub accepted it; the engine reads it from its environment.
+    if (attempt !== latestConnect) return result
     if (result.status === 'connected' && token !== appliedToken) await applyGithubToken(token)
     return result
   })
