@@ -89,6 +89,12 @@ function normalizeName(name: string): string {
   return name.toLowerCase().replace(/\s+/g, '')
 }
 
+/** Removes one pair of matching quotes around a display name. */
+function unquote(text: string): string {
+  const quoted = /^(["'])(.*)\1$/.exec(text)
+  return quoted?.[2]?.trim() ?? text
+}
+
 /**
  * Whether a message author is the user. People go by different names in each app, so any of
  * their names counts. Mail authors look like `Name <me@example.com>`: a saved address or a saved
@@ -100,13 +106,8 @@ export function isMyName(author: string | undefined, myNames: readonly string[])
   // the bracket part is not the author's address, so it must not match a saved name.
   const bracketed = /<([^>]+)>/.exec(author)?.[1]?.trim()
   const email = bracketed && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(bracketed) ? bracketed : undefined
-  // Strip only quotes around the display name, so names like O'Connor stay intact.
-  const display = email
-    ? author
-        .replace(/<[^>]+>/, '')
-        .trim()
-        .replace(/^["']+|["']+$/g, '')
-    : author
+  // Strip quotes only when the same quote wraps both ends: O'Connor and 't Hooft stay intact.
+  const display = email ? unquote(author.replace(/<[^>]+>/, '').trim()) : author
   // Keep the raw author too: an app name can itself contain angle brackets, like `동키 <업무>`.
   const candidates = [author, display, email].filter((part): part is string => !!part && part.trim() !== '')
   const normalized = candidates.map(normalizeName)
