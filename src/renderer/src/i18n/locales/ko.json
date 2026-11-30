@@ -18,7 +18,8 @@
     "notSet": "설정 안 됨"
   },
   "language": {
-    "label": "언어"
+    "label": "언어",
+    "system": "시스템 설정"
   },
   "nav": {
     "label": "메인",
@@ -77,15 +78,30 @@
       "notion": "워크스페이스의 페이지",
       "obsidian": "볼트 폴더",
       "github": "이슈, 풀 리퀘스트, 댓글",
-      "files": "선택한 폴더의 문서, PDF, 슬라이드, HWP",
+      "files": "문서·바탕화면·다운로드 폴더는 기본으로 검색해요. 폴더는 언제든 더하거나 뺄 수 있어요.",
       "rss": "구독 중인 피드의 글",
       "lark": "Lark 채팅과 문서",
       "browser": "방문한 페이지 (Hister 필요)"
     },
     "github": {
       "token": "GitHub 액세스 토큰",
-      "tokenPlaceholder": "액세스 토큰 (시스템 키체인에 보관)",
-      "repos": "저장소"
+      "tokenPlaceholder": "또는 액세스 토큰 붙여넣기 (시스템 키체인에 보관)",
+      "connect": "GitHub 연결",
+      "connecting": "연결하는 중…",
+      "connectedAs": "{{login}} 계정으로 연결됐어요. 이슈와 PR을 검색할 저장소를 고르세요.",
+      "filter": "저장소 검색 또는 owner/repo 입력해서 추가",
+      "noRepos": "맞는 저장소가 없어요.",
+      "pickedCount_other": "{{count}}개 선택됨",
+      "saved": "검색 중인 저장소: {{repos}}",
+      "useToken": "연결",
+      "errors": {
+        "needs-login": "터미널에서 gh auth login으로 GitHub CLI에 한 번 로그인한 뒤 다시 연결을 누르세요. 아니면 아래에 액세스 토큰을 붙여 넣어도 돼요.",
+        "invalid-token": "GitHub가 이 토큰을 받아들이지 않았어요. 토큰을 확인하고 다시 시도하세요.",
+        "network": "GitHub에 연결하지 못했어요. 인터넷 연결을 확인하세요.",
+        "rate-limited": "GitHub 요청 한도에 걸렸어요. 몇 분 뒤에 다시 연결을 눌러 주세요."
+      },
+      "addByName": "{{repo}} 추가",
+      "saveFailed": "저장하지 못했어요. 다시 시도하세요."
     },
     "rss": {
       "feeds": "피드 주소, 한 줄에 하나"
@@ -145,9 +161,9 @@
     "label": "답변",
     "thinking": "메시지를 읽는 중…",
     "verifying": "다시 확인하는 중…",
-    "signInTitle": "출처가 달린 AI 답변 받기",
-    "signInBody": "브라우저에서 한 번만 로그인하세요. API 키는 필요 없어요.",
-    "signIn": "로그인",
+    "signInTitle": "출처가 달린 답변 문장 받기",
+    "signInBody": "AutoRAG의 AI 모델 서비스(Dazzi)에 한 번만 로그인하세요. 검색은 로그인 없이도 계속 돼요.",
+    "signIn": "켜기",
     "waitingForBrowser": "브라우저에서 기다리는 중…",
     "errors": {
       "signed-out": "AI 답변을 받으려면 로그인하세요.",
@@ -170,7 +186,6 @@
     "needNames": "채팅에서 쓰는 이름을 추가하면 어떤 메시지가 내 것인지 알 수 있어요.",
     "addNames": "내 이름 추가",
     "failed": "약속을 모으지 못했어요. 소스를 확인하고 다시 시도하세요.",
-    "empty": "아직 찾은 약속이 없어요.",
     "markDone": "완료로 표시",
     "dismiss": "약속 아님",
     "due": "{{date}}까지",
@@ -180,13 +195,47 @@
       "later": "나중",
       "noDate": "기한 없음",
       "done": "완료"
-    }
+    },
+    "emptyTitle": "아직 찾은 약속이 없어요",
+    "emptyBody": "\"내일까지 보낼게\", \"제가 정리할게요\"처럼 내가 하겠다고 한 말을 채팅과 메일에서 찾아 마감일과 함께 모아 드려요.",
+    "examples": [
+      {
+        "text": "발표 자료 금요일까지 만들게요",
+        "due": "금요일"
+      },
+      {
+        "text": "스터디룸은 제가 예약할게요",
+        "due": "내일"
+      }
+    ]
   },
   "timeline": {
     "intro": "주제를 고르면 누가 무슨 말을 했는지 시간순으로 보여드려요.",
     "label": "주제",
     "placeholder": "주제, 예: 발표 날짜",
-    "empty": "이 주제로 날짜가 있는 메시지를 찾지 못했어요."
+    "idleTitle": "한 주제를 시간순으로 따라가 보세요",
+    "idleBody": "주제를 입력하면 여러 앱에 흩어진 대화를 날짜별로 이어서 보여줘요. 계획이 어떻게 바뀌었는지 볼 때 좋아요.",
+    "topics": ["발표 날짜", "회의 장소", "예산"],
+    "preview": [
+      {
+        "day": "11월 18일",
+        "who": "민지",
+        "text": "발표 25일에 할까?"
+      },
+      {
+        "day": "11월 19일",
+        "who": "나",
+        "text": "25일은 시험이라 27일 어때?",
+        "me": true
+      },
+      {
+        "day": "11월 20일",
+        "who": "민지",
+        "text": "좋아, 27일로 하자"
+      }
+    ],
+    "emptyTitle": "이 주제로 날짜가 있는 메시지가 없어요",
+    "emptyBody": "더 짧은 주제나 다른 단어로 찾아보세요."
   },
   "settings": {
     "sections": {
@@ -197,23 +246,21 @@
     },
     "general": {
       "languageHelp": "메뉴, 버튼, 날짜에 적용돼요. 메시지는 원래 언어 그대로 보여요.",
-      "followSystem": "시스템 언어 따라가기",
-      "followSystemHelp": "컴퓨터 언어가 바뀌면 자동으로 바꿔요.",
       "launchAtLogin": "로그인 시 실행",
       "launchAtLoginHelp": "새 메시지를 백그라운드에서 계속 색인해요.",
       "names": "채팅에서 쓰는 내 이름",
-      "namesHelp": "채팅에 표시되는 이름을 모두 추가하세요 (닉네임, 실명, 영어 이름). '내가 한 말'과 약속에 쓰여요.",
-      "namesPlaceholder": "이름을 입력하고 Enter",
+      "namesHelp": "채팅 표시 이름, 닉네임, 메일 주소를 모두 추가하세요. 이 중 하나로 보낸 메시지가 '내가 한 말'과 약속에 쓰여요.",
+      "namesPlaceholder": "예: 지유, jiyu_dev, jiyu@example.com 입력 후 Enter",
       "removeName": "{{name}} 삭제"
     },
     "account": {
-      "signedIn": "Dazzi로 로그인됨",
+      "signedIn": "AI 답변 켜짐 (Dazzi)",
       "signedOut": "로그인 안 됨",
-      "signedInHelp": "AutoRAG의 호스팅 모델이 답변을 작성해요. API 키는 필요 없어요.",
-      "signedOutHelp": "검색은 로그인 없이 돼요. AI 답변을 받으려면 로그인하세요.",
+      "signedInHelp": "답변 문장은 AutoRAG의 AI 모델 서비스인 Dazzi가 써요. 색인과 검색은 이 컴퓨터에서만 하고, 답변에 필요한 일부 문장만 보내요.",
+      "signedOutHelp": "검색은 로그인 없이 돼요. 답변 문장까지 받으려면 AutoRAG의 AI 모델 서비스(Dazzi)에 로그인하세요.",
       "signOut": "로그아웃",
       "cli": "AutoRAG CLI와 공유",
-      "cliHelp": "여기서 로그인하면 autorag 명령줄에도 로그인되고, 반대도 마찬가지예요."
+      "cliHelp": "Quoba는 앱 안에서 AutoRAG를 실행해요. 그래서 여기서 로그인하면 autorag 명령줄에도 로그인되고, 반대도 마찬가지예요."
     },
     "shortcuts": {
       "global": "어디서든 Quoba 열기",
@@ -249,8 +296,8 @@
       "body": "Quoba는 채팅, 메일, 노트, 파일을 한 번에 검색하고, 그 말이 어디서 나왔는지 정확히 보여줘요."
     },
     "names": {
-      "title": "채팅에서 어떤 이름을 쓰세요?",
-      "body": "채팅에 표시되는 이름을 추가하세요. 내가 한 말과 약속을 찾는 데 쓰여요."
+      "title": "어떤 이름들을 쓰세요?",
+      "body": "앱마다 이름이 달라도 괜찮아요. 카톡 이름, 디스코드 닉네임, 메일 주소처럼 쓰는 이름을 전부 추가하세요. 이 중 하나로 보낸 메시지는 모두 내가 한 말로 봐요."
     },
     "sources": {
       "title": "찾아볼 곳 연결하기",
@@ -258,8 +305,8 @@
     },
     "ai": {
       "title": "결과만이 아니라 답변까지",
-      "body": "브라우저에서 한 번만 로그인하면 출처가 달린 AI 답변과 약속 모으기를 쓸 수 있어요. API 키는 필요 없어요. 건너뛰어도 검색은 할 수 있어요.",
-      "signIn": "Dazzi로 로그인"
+      "body": "검색은 지금 바로 돼요. AI 답변은 한 걸음 더 나아가 질문에 대한 답을 출처와 함께 문장으로 써 줘요. AutoRAG의 AI 모델 서비스(Dazzi)를 쓰고, 브라우저에서 한 번만 로그인하면 돼요. API 키는 필요 없어요.",
+      "signIn": "AI 답변 켜기"
     }
   }
 }

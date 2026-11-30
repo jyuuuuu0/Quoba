@@ -18,7 +18,8 @@
     "notSet": "Not set"
   },
   "language": {
-    "label": "Language"
+    "label": "Language",
+    "system": "System"
   },
   "nav": {
     "label": "Main",
@@ -77,15 +78,31 @@
       "notion": "Pages in your workspace",
       "obsidian": "A vault folder",
       "github": "Issues, pull requests and comments",
-      "files": "Documents, PDFs, slides and HWP in chosen folders",
+      "files": "Documents, Desktop and Downloads are searched by default. Add or remove folders any time.",
       "rss": "Articles from feeds you follow",
       "lark": "Lark chats and docs",
       "browser": "Pages you visited (needs Hister)"
     },
     "github": {
       "token": "GitHub access token",
-      "tokenPlaceholder": "Access token (kept in your system keychain)",
-      "repos": "Repositories"
+      "tokenPlaceholder": "Or paste an access token (kept in the system keychain)",
+      "connect": "Connect GitHub",
+      "connecting": "Connecting…",
+      "connectedAs": "Connected as {{login}}. Pick the repositories whose issues and pull requests to search.",
+      "filter": "Filter, or type owner/repo to add one",
+      "noRepos": "No matching repositories.",
+      "pickedCount_one": "{{count}} selected",
+      "pickedCount_other": "{{count}} selected",
+      "saved": "Searching: {{repos}}",
+      "useToken": "Connect",
+      "errors": {
+        "needs-login": "Sign in once with the GitHub CLI (run gh auth login in a terminal) and press Connect again — or paste an access token below.",
+        "invalid-token": "GitHub did not accept that token. Check it and try again.",
+        "network": "Could not reach GitHub. Check your internet connection.",
+        "rate-limited": "GitHub is limiting requests right now. Wait a few minutes and press Connect again."
+      },
+      "addByName": "Add {{repo}}",
+      "saveFailed": "Could not save. Try again."
     },
     "rss": {
       "feeds": "Feed URLs, one per line"
@@ -147,9 +164,9 @@
     "label": "Answer",
     "thinking": "Reading your messages…",
     "verifying": "Double-checking…",
-    "signInTitle": "Get an AI answer with sources",
-    "signInBody": "Sign in once in your browser. No API key needed.",
-    "signIn": "Sign in",
+    "signInTitle": "Get a written answer with sources",
+    "signInBody": "Sign in once to the AutoRAG AI model service (Dazzi). Search keeps working without it.",
+    "signIn": "Turn on",
     "waitingForBrowser": "Waiting for browser…",
     "errors": {
       "signed-out": "Sign in to get AI answers.",
@@ -172,7 +189,6 @@
     "needNames": "Add the names you use in chats so Quoba knows which messages are yours.",
     "addNames": "Add my names",
     "failed": "Couldn't collect promises. Check Sources and try again.",
-    "empty": "No promises found yet.",
     "markDone": "Mark as done",
     "dismiss": "Not a promise",
     "due": "Due {{date}}",
@@ -182,13 +198,47 @@
       "later": "Later",
       "noDate": "No date",
       "done": "Done"
-    }
+    },
+    "emptyTitle": "No promises found yet",
+    "emptyBody": "Things you said you would do — \"I will send it tomorrow\", \"I will sort out the slides\" — are collected here from your chats and mail, with their deadlines.",
+    "examples": [
+      {
+        "text": "I will send the slides by Friday",
+        "due": "Fri"
+      },
+      {
+        "text": "I will book the study room",
+        "due": "Tomorrow"
+      }
+    ]
   },
   "timeline": {
     "intro": "Pick a topic to see who said what about it, in order.",
     "label": "Topic",
     "placeholder": "A topic, e.g. presentation date",
-    "empty": "Nothing dated found for this topic."
+    "idleTitle": "Follow one topic over time",
+    "idleBody": "Type a topic and Quoba lines up what everyone said about it across all your apps, day by day — handy for seeing how a plan changed.",
+    "topics": ["presentation date", "meeting place", "budget"],
+    "preview": [
+      {
+        "day": "Nov 18",
+        "who": "Minji",
+        "text": "Shall we present on the 25th?"
+      },
+      {
+        "day": "Nov 19",
+        "who": "Me",
+        "text": "The 25th clashes with my exam, how about the 27th?",
+        "me": true
+      },
+      {
+        "day": "Nov 20",
+        "who": "Minji",
+        "text": "OK, the 27th it is."
+      }
+    ],
+    "emptyTitle": "Nothing dated about this topic",
+    "emptyBody": "No messages with a date matched. Try a shorter topic or a different word."
   },
   "settings": {
     "sections": {
@@ -199,23 +249,21 @@
     },
     "general": {
       "languageHelp": "Menus, labels and dates. Messages stay in their original language.",
-      "followSystem": "Follow system language",
-      "followSystemHelp": "Switch automatically when your computer's language changes.",
       "launchAtLogin": "Launch at login",
       "launchAtLoginHelp": "Keeps new messages indexed in the background.",
       "names": "Your names in chats",
-      "namesHelp": "Add every name you appear as (nickname, real name, English name). Quoba uses them for “Said by me” and Promises.",
-      "namesPlaceholder": "Type a name and press Enter",
+      "namesHelp": "Add every name you use: chat display names, usernames and email addresses. A message from any of them counts as \"said by me\" and can become a promise.",
+      "namesPlaceholder": "e.g. Jiyu, jiyu_dev, jiyu@example.com — press Enter",
       "removeName": "Remove {{name}}"
     },
     "account": {
-      "signedIn": "Signed in with Dazzi",
+      "signedIn": "AI answers on (Dazzi)",
       "signedOut": "Not signed in",
-      "signedInHelp": "AutoRAG's hosted models write your answers. No API key needed.",
-      "signedOutHelp": "Search works without signing in. Sign in for AI answers.",
+      "signedInHelp": "Answers are written by AutoRAG’s AI model service, Dazzi. Indexing and search stay on this computer; only the passages needed for an answer are sent.",
+      "signedOutHelp": "Search works without signing in. Sign in to the AutoRAG AI model service (Dazzi) to get written answers.",
       "signOut": "Sign out",
       "cli": "Shared with the AutoRAG CLI",
-      "cliHelp": "Signing in here also signs in the autorag command line, and the other way around."
+      "cliHelp": "Quoba runs AutoRAG inside the app, so this sign-in is shared with the autorag command line, and the other way round."
     },
     "shortcuts": {
       "global": "Open Quoba from anywhere",
@@ -251,8 +299,8 @@
       "body": "Quoba searches your chats, mail, notes and files at once, and shows exactly where something was said."
     },
     "names": {
-      "title": "What do people call you?",
-      "body": "Add the names you appear as in chats. Quoba uses them to find what you said and what you promised."
+      "title": "What names do you go by?",
+      "body": "Different name in each app? Add them all — your KakaoTalk name, Discord username, email address. A message sent under any of them counts as yours."
     },
     "sources": {
       "title": "Connect your places",
@@ -260,8 +308,8 @@
     },
     "ai": {
       "title": "Get answers, not just results",
-      "body": "Sign in once in your browser to get AI answers with sources and automatic promises. No API key needed. You can skip this; search works without it.",
-      "signIn": "Sign in with Dazzi"
+      "body": "Search already works. AI answers go one step further and write a sourced answer to your question. They use the AI model service of AutoRAG (Dazzi): sign in once in your browser, no API key needed.",
+      "signIn": "Turn on AI answers"
     }
   }
 }

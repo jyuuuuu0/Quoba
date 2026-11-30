@@ -1,17 +1,16 @@
 import clsx from 'clsx'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LANGUAGE_NAMES, LANGUAGES, type Language } from '@shared/i18n'
 import {
   DEFAULT_GLOBAL_SHORTCUT,
   DEFAULT_SHORTCUTS,
   SHORTCUT_ACTIONS,
   type ShortcutAction
 } from '@shared/settings'
+import { LanguageSelect } from '@/components/LanguageSelect'
 import { Panel } from '@/components/layout/Panel'
 import { NamesInput } from '@/components/NamesInput'
 import { Button } from '@/components/ui/Button'
-import { Select } from '@/components/ui/Select'
 import { SettingRow } from '@/components/ui/SettingRow'
 import { Switch } from '@/components/ui/Switch'
 import { useEngine } from '@/stores/engine'
@@ -81,29 +80,7 @@ export function SettingsScreen(): React.JSX.Element | null {
               title={t('language.label')}
               description={t('settings.general.languageHelp')}
               htmlFor="settings-language"
-              control={
-                <Select
-                  id="settings-language"
-                  value={settings.language}
-                  disabled={settings.followSystemLanguage}
-                  options={LANGUAGES.map((language) => ({
-                    value: language,
-                    label: LANGUAGE_NAMES[language]
-                  }))}
-                  onChange={(language) => void update({ language: language as Language })}
-                />
-              }
-            />
-            <SettingRow
-              title={t('settings.general.followSystem')}
-              description={t('settings.general.followSystemHelp')}
-              control={
-                <Switch
-                  checked={settings.followSystemLanguage}
-                  label={t('settings.general.followSystem')}
-                  onChange={(followSystemLanguage) => void update({ followSystemLanguage })}
-                />
-              }
+              control={<LanguageSelect id="settings-language" />}
             />
             <SettingRow
               title={t('settings.general.launchAtLogin')}

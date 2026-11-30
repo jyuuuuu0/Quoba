@@ -16,7 +16,37 @@ export class SettingsStore {
   private value: Settings
 
   constructor() {
-    this.value = this.load()
+    this.value = this.withDefaultFolders(this.load())
+  }
+
+  /**
+   * Searches the usual places for documents right after install, so the app finds files without
+   * setup. Runs once: folders the user removes later stay removed.
+   */
+  private withDefaultFolders(settings: Settings): Settings {
+    if (settings.folderDefaultsApplied) return settings
+    const files = settings.sources.files
+    const next: Settings = { ...settings, folderDefaultsApplied: true }
+    // `enabled: false` means the user turned files off (or removed every folder): leave it off.
+    // Only a fresh install, where files was never configured, gets the defaults.
+    if (files === undefined) {
+      const paths = (['documents', 'desktop', 'downloads'] as const)
+        .map((name) => {
+          try {
+            return app.getPath(name)
+          } catch {
+            return undefined
+          }
+        })
+        .filter((path): path is string => path !== undefined && existsSync(path))
+      if (paths.length > 0) next.sources = { ...settings.sources, files: { enabled: true, paths } }
+    }
+    try {
+      this.save(next)
+    } catch {
+      // Not fatal: the defaults are applied again on the next launch.
+    }
+    return next
   }
 
   get(): Settings {

@@ -9,6 +9,7 @@ import { SourceIcon } from '@/components/ui/SourceIcon'
 import { Switch } from '@/components/ui/Switch'
 import { useSettings } from '@/stores/settings'
 import { useSources } from '@/stores/sources'
+import { GithubSetup } from './GithubSetup'
 
 const inputClass =
   'h-[30px] w-full rounded-control border border-line-strong bg-field px-2.5 text-base text-fg outline-none placeholder:text-fg-subtle focus:border-fg-faint'
@@ -108,9 +109,6 @@ function SetupFields({ source }: { source: SourceDefinition }): React.JSX.Elemen
   const { t } = useTranslation()
   const options = useSettings((state) => state.settings?.sources[source.id]) ?? { enabled: false }
   const save = useSources((state) => state.save)
-  const setGithubToken = useSources((state) => state.setGithubToken)
-  const [token, setToken] = useState('')
-  const [repos, setRepos] = useState((options.repos ?? []).join(', '))
   const [feeds, setFeeds] = useState((options.feeds ?? []).join('\n'))
   const [account, setAccount] = useState(options.account ?? '')
 
@@ -130,41 +128,7 @@ function SetupFields({ source }: { source: SourceDefinition }): React.JSX.Elemen
         />
       )
     case 'github':
-      return (
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={async (event) => {
-            event.preventDefault()
-            if (token) await setGithubToken(token)
-            setToken('')
-            const list = repos.split(/[,\s]+/).filter((repo) => /^[\w.-]+\/[\w.-]+$/.test(repo))
-            await save('github', (current) => ({
-              repos: list,
-              enabled: enabledAfter(current, current.repos?.length ?? 0, list.length)
-            }))
-          }}
-        >
-          <input
-            className={inputClass}
-            type="password"
-            autoComplete="off"
-            value={token}
-            onChange={(event) => setToken(event.target.value)}
-            placeholder={t('sources.github.tokenPlaceholder')}
-            aria-label={t('sources.github.token')}
-          />
-          <input
-            className={inputClass}
-            value={repos}
-            onChange={(event) => setRepos(event.target.value)}
-            placeholder="owner/repo, owner/another"
-            aria-label={t('sources.github.repos')}
-          />
-          <Button type="submit" size="sm" variant="primary" className="self-start">
-            {t('common.save')}
-          </Button>
-        </form>
-      )
+      return <GithubSetup />
     case 'rss':
       return (
         <form

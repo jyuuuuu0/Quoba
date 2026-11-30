@@ -1,12 +1,11 @@
 import clsx from 'clsx'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LANGUAGE_NAMES, LANGUAGES, type Language } from '@shared/i18n'
 import { SOURCES } from '@shared/sources'
 import logo from '@/assets/quoba-logo.png'
 import { NamesInput } from '@/components/NamesInput'
 import { Button } from '@/components/ui/Button'
-import { Select } from '@/components/ui/Select'
+import { LanguageSelect } from '@/components/LanguageSelect'
 import { useEngine } from '@/stores/engine'
 import { useSettings } from '@/stores/settings'
 import { useSources } from '@/stores/sources'
@@ -17,8 +16,6 @@ type Step = (typeof STEPS)[number]
 
 function Welcome(): React.JSX.Element {
   const { t } = useTranslation()
-  const settings = useSettings((state) => state.settings)
-  const update = useSettings((state) => state.update)
   return (
     <div className="flex flex-col items-center gap-5 text-center">
       <img src={logo} alt="" className="size-14 object-contain" />
@@ -26,16 +23,11 @@ function Welcome(): React.JSX.Element {
         <h1 className="m-0 text-2xl font-semibold tracking-tight">{t('onboarding.welcome.title')}</h1>
         <p className="m-0 max-w-[420px] text-fg-muted">{t('onboarding.welcome.body')}</p>
       </div>
-      <label className="flex items-center gap-3 text-sm text-fg-subtle">
-        {t('language.label')}
-        <Select
-          value={settings?.language ?? 'en'}
-          options={LANGUAGES.map((language) => ({ value: language, label: LANGUAGE_NAMES[language] }))}
-          onChange={(language) =>
-            void update({ language: language as Language, followSystemLanguage: false })
-          }
-        />
-      </label>
+      {/* Not a <label>: a click inside the open menu would be forwarded to the trigger button. */}
+      <div className="flex items-center gap-3 text-sm text-fg-subtle">
+        <span>{t('language.label')}</span>
+        <LanguageSelect />
+      </div>
     </div>
   )
 }
