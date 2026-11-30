@@ -33,6 +33,8 @@ describe('isMyName', () => {
     expect(isMyName("O'Connor <me@example.com>", ["O'Connor"])).toBe(true)
     expect(isMyName("'동키' <other@example.com>", names)).toBe(true)
     expect(isMyName('동키 <업무>', ['동키 <업무>'])).toBe(true)
+    expect(isMyName('민지 <jiyu_dev>', ['jiyu_dev'])).toBe(false)
+    expect(isMyName('민지 <jiyu_dev>', ['민지'])).toBe(false)
   })
 })
 

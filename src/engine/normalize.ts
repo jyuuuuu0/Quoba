@@ -96,7 +96,10 @@ function normalizeName(name: string): string {
  */
 export function isMyName(author: string | undefined, myNames: readonly string[]): boolean {
   if (!author) return false
-  const email = /<([^>]+)>/.exec(author)?.[1]
+  // Split `Name <address>` only when the brackets hold an email address. In `민지 <jiyu_dev>`
+  // the bracket part is not the author's address, so it must not match a saved name.
+  const bracketed = /<([^>]+)>/.exec(author)?.[1]?.trim()
+  const email = bracketed && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(bracketed) ? bracketed : undefined
   // Strip only quotes around the display name, so names like O'Connor stay intact.
   const display = email
     ? author
