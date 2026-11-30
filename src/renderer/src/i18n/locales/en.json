@@ -164,9 +164,9 @@
     "label": "Answer",
     "thinking": "Reading your messages…",
     "verifying": "Double-checking…",
-    "signInTitle": "Get an AI answer with sources",
-    "signInBody": "Sign in once in your browser. No API key needed.",
-    "signIn": "Sign in",
+    "signInTitle": "Get a written answer with sources",
+    "signInBody": "Sign in once to the AutoRAG AI model service (Dazzi). Search keeps working without it.",
+    "signIn": "Turn on",
     "waitingForBrowser": "Waiting for browser…",
     "errors": {
       "signed-out": "Sign in to get AI answers.",
@@ -252,18 +252,18 @@
       "launchAtLogin": "Launch at login",
       "launchAtLoginHelp": "Keeps new messages indexed in the background.",
       "names": "Your names in chats",
-      "namesHelp": "Add every name you appear as (nickname, real name, English name). Quoba uses them for “Said by me” and Promises.",
-      "namesPlaceholder": "Type a name and press Enter",
+      "namesHelp": "Add every name you use: chat display names, usernames and email addresses. A message from any of them counts as \"said by me\" and can become a promise.",
+      "namesPlaceholder": "e.g. Jiyu, jiyu_dev, jiyu@example.com — press Enter",
       "removeName": "Remove {{name}}"
     },
     "account": {
-      "signedIn": "Signed in with Dazzi",
+      "signedIn": "AI answers on (Dazzi)",
       "signedOut": "Not signed in",
-      "signedInHelp": "AutoRAG's hosted models write your answers. No API key needed.",
-      "signedOutHelp": "Search works without signing in. Sign in for AI answers.",
+      "signedInHelp": "Answers are written by AutoRAG’s AI model service, Dazzi. Indexing and search stay on this computer; only the passages needed for an answer are sent.",
+      "signedOutHelp": "Search works without signing in. Sign in to the AutoRAG AI model service (Dazzi) to get written answers.",
       "signOut": "Sign out",
       "cli": "Shared with the AutoRAG CLI",
-      "cliHelp": "Signing in here also signs in the autorag command line, and the other way around."
+      "cliHelp": "Quoba runs AutoRAG inside the app, so this sign-in is shared with the autorag command line, and the other way round."
     },
     "shortcuts": {
       "global": "Open Quoba from anywhere",
@@ -299,8 +299,8 @@
       "body": "Quoba searches your chats, mail, notes and files at once, and shows exactly where something was said."
     },
     "names": {
-      "title": "What do people call you?",
-      "body": "Add the names you appear as in chats. Quoba uses them to find what you said and what you promised."
+      "title": "What names do you go by?",
+      "body": "Different name in each app? Add them all — your KakaoTalk name, Discord username, email address. A message sent under any of them counts as yours."
     },
     "sources": {
       "title": "Connect your places",
@@ -308,8 +308,8 @@
     },
     "ai": {
       "title": "Get answers, not just results",
-      "body": "Sign in once in your browser to get AI answers with sources and automatic promises. No API key needed. You can skip this; search works without it.",
-      "signIn": "Sign in with Dazzi"
+      "body": "Search already works. AI answers go one step further and write a sourced answer to your question. They use the AI model service of AutoRAG (Dazzi): sign in once in your browser, no API key needed.",
+      "signIn": "Turn on AI answers"
     }
   }
 }
