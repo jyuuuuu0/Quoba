@@ -333,10 +333,18 @@ async function probeSources(): Promise<SourceProbe[]> {
     )
     const changed =
       nextMissing.size !== missingTools.size || [...nextMissing].some((id) => !missingTools.has(id))
+    const previous = missingTools
     missingTools = nextMissing
     // A tool was installed or removed: rewrite AutoRAG's config and index what is now available.
     if (changed && settings) {
-      await configure(settings)
+      try {
+        await configure(settings)
+      } catch (error) {
+        // The config still reflects the old set: restore it so the next check sees the change
+        // again and retries, instead of treating it as already applied.
+        missingTools = previous
+        throw error
+      }
       void refresh().catch(() => undefined)
     }
     return probes
