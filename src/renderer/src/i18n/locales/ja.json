@@ -98,7 +98,8 @@
         "invalid-token": "GitHub がこのトークンを受け付けませんでした。確認してもう一度お試しください。",
         "network": "GitHub に接続できませんでした。インターネット接続を確認してください。"
       },
-      "addByName": "{{repo}} を追加"
+      "addByName": "{{repo}} を追加",
+      "saveFailed": "保存できませんでした。もう一度お試しください。"
     },
     "rss": {
       "feeds": "フィードURL（1行に1つ）"
