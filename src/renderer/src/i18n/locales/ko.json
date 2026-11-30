@@ -101,7 +101,8 @@
         "rate-limited": "GitHub 요청 한도에 걸렸어요. 몇 분 뒤에 다시 연결을 눌러 주세요."
       },
       "addByName": "{{repo}} 추가",
-      "saveFailed": "저장하지 못했어요. 다시 시도하세요."
+      "saveFailed": "저장하지 못했어요. 다시 시도하세요.",
+      "changeToken": "다른 토큰 사용"
     },
     "rss": {
       "feeds": "피드 주소, 한 줄에 하나"

@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { Check } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GithubConnection } from '@shared/ipc'
 import { Button } from '@/components/ui/Button'
@@ -41,19 +41,51 @@ export function GithubSetup(): React.JSX.Element {
   // Repositories typed in by name: the list only holds the 300 most recently pushed.
   const [added, setAdded] = useState<string[]>([])
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'failed'>('idle')
+  // Lets a connected user switch to another token, e.g. one with access to more repositories.
+  const [replacing, setReplacing] = useState(false)
+  // Only the latest attempt may update the screen.
+  const latest = useRef(0)
   const connected = connection?.status === 'connected'
 
   const connect = async (typed?: string): Promise<void> => {
+    const attempt = ++latest.current
     setConnecting(true)
     try {
-      setConnection(await api.invoke('github:connect', typed ? { token: typed } : {}))
+      const result = await api.invoke('github:connect', typed ? { token: typed } : {})
+      if (attempt !== latest.current) return
+      setConnection(result)
       setToken('')
+      if (result.status === 'connected') setReplacing(false)
     } catch {
-      setConnection({ status: 'network' })
+      if (attempt === latest.current) setConnection({ status: 'network' })
     } finally {
-      setConnecting(false)
+      if (attempt === latest.current) setConnecting(false)
     }
   }
+
+  const tokenForm = (
+    <form
+      className="flex gap-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        // Enter bypasses the disabled button; never run two connects at once.
+        if (!connecting && token.trim()) void connect(token.trim())
+      }}
+    >
+      <input
+        className={inputClass}
+        type="password"
+        autoComplete="off"
+        value={token}
+        onChange={(event) => setToken(event.target.value)}
+        placeholder={t('sources.github.tokenPlaceholder')}
+        aria-label={t('sources.github.token')}
+      />
+      <Button type="submit" size="sm" disabled={connecting || !token.trim()}>
+        {t('sources.github.useToken')}
+      </Button>
+    </form>
+  )
 
   const savePicked = async (): Promise<void> => {
     setSaveState('saving')
@@ -96,9 +128,17 @@ export function GithubSetup(): React.JSX.Element {
   return (
     <div className="flex flex-col gap-2.5">
       {connected ? (
-        <p className="m-0 text-sm text-fg-muted">
-          {t('sources.github.connectedAs', { login: connection.login })}
-        </p>
+        <>
+          <div className="flex items-center gap-3">
+            <p className="m-0 flex-1 text-sm text-fg-muted">
+              {t('sources.github.connectedAs', { login: connection.login })}
+            </p>
+            <Button size="sm" variant="ghost" onClick={() => setReplacing((open) => !open)}>
+              {t('sources.github.changeToken')}
+            </Button>
+          </div>
+          {replacing && tokenForm}
+        </>
       ) : (
         <>
           <Button
@@ -115,29 +155,7 @@ export function GithubSetup(): React.JSX.Element {
               {t(`sources.github.errors.${connection.status}`)}
             </p>
           )}
-          {(connection?.status === 'needs-login' || connection?.status === 'invalid-token') && (
-            <form
-              className="flex gap-2"
-              onSubmit={(event) => {
-                event.preventDefault()
-                // Enter bypasses the disabled button; never run two connects at once.
-                if (!connecting && token.trim()) void connect(token.trim())
-              }}
-            >
-              <input
-                className={inputClass}
-                type="password"
-                autoComplete="off"
-                value={token}
-                onChange={(event) => setToken(event.target.value)}
-                placeholder={t('sources.github.tokenPlaceholder')}
-                aria-label={t('sources.github.token')}
-              />
-              <Button type="submit" size="sm" disabled={connecting || !token.trim()}>
-                {t('sources.github.useToken')}
-              </Button>
-            </form>
-          )}
+          {(connection?.status === 'needs-login' || connection?.status === 'invalid-token') && tokenForm}
         </>
       )}
 

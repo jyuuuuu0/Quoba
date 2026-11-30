@@ -102,7 +102,8 @@
         "rate-limited": "GitHub is limiting requests right now. Wait a few minutes and press Connect again."
       },
       "addByName": "Add {{repo}}",
-      "saveFailed": "Could not save. Try again."
+      "saveFailed": "Could not save. Try again.",
+      "changeToken": "Use another token"
     },
     "rss": {
       "feeds": "Feed URLs, one per line"
