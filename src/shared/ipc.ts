@@ -16,6 +16,8 @@ export type GithubConnection =
   /** No token saved and the GitHub CLI is not signed in. */
   | { status: 'needs-login' }
   | { status: 'invalid-token' }
+  /** GitHub's rate limit: the token is fine, try again later. */
+  | { status: 'rate-limited' }
   | { status: 'network' }
 
 /** Everything the window can ask the main process for. */
