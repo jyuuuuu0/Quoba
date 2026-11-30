@@ -43,6 +43,8 @@ export function GithubSetup(): React.JSX.Element {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'failed'>('idle')
   // Lets a connected user switch to another token, e.g. one with access to more repositories.
   const [replacing, setReplacing] = useState(false)
+  // Once a token was submitted, keep its form until a connect succeeds, even if the box is cleared.
+  const [usedTokenForm, setUsedTokenForm] = useState(false)
   // Only the latest attempt may update the screen.
   const latest = useRef(0)
   const connected = connection?.status === 'connected'
@@ -58,6 +60,7 @@ export function GithubSetup(): React.JSX.Element {
       if (result.status === 'connected') {
         setToken('')
         setReplacing(false)
+        setUsedTokenForm(false)
       }
     } catch {
       if (attempt === latest.current) setConnection({ status: 'network' })
@@ -72,7 +75,9 @@ export function GithubSetup(): React.JSX.Element {
       onSubmit={(event) => {
         event.preventDefault()
         // Enter bypasses the disabled button; never run two connects at once.
-        if (!connecting && token.trim()) void connect(token.trim())
+        if (connecting || !token.trim()) return
+        setUsedTokenForm(true)
+        void connect(token.trim())
       }}
     >
       <input
@@ -158,9 +163,10 @@ export function GithubSetup(): React.JSX.Element {
               {t(`sources.github.errors.${connection.status}`)}
             </p>
           )}
-          {/* Show the form whenever a token is needed or one is still typed in, so any failed
-              attempt (network, rate limit, wrong token, failed swap) can be retried as is. */}
+          {/* Show the form whenever a token is needed or one was already tried, so any failed attempt
+              can be retried or replaced, even after clearing the box. */}
           {(replacing ||
+            usedTokenForm ||
             token.trim() !== '' ||
             connection?.status === 'needs-login' ||
             connection?.status === 'invalid-token') &&
