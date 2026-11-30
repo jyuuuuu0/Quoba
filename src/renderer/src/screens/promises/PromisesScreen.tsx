@@ -1,10 +1,11 @@
 import clsx from 'clsx'
-import { Check, RefreshCw, X } from 'lucide-react'
+import { Check, ListChecks, RefreshCw, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PromiseItem } from '@shared/engine'
 import { Panel } from '@/components/layout/Panel'
 import { Button } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { SourceIcon } from '@/components/ui/SourceIcon'
 import { Spinner } from '@/components/ui/Spinner'
 import { formatDateTime, formatDay } from '@/i18n/format'
@@ -77,6 +78,25 @@ function PromiseRow({ item }: { item: PromiseItem }): React.JSX.Element {
   )
 }
 
+/** Two made-up promises, faded, so an empty screen shows what it will collect. */
+function PromisePreview(): React.JSX.Element {
+  const { t } = useTranslation()
+  const examples = t('promises.examples', { returnObjects: true }) as { text: string; due: string }[]
+  return (
+    <ul className="m-0 flex list-none flex-col gap-1 p-0">
+      {examples.map((example) => (
+        <li key={example.text} className="flex items-center gap-3 rounded-control px-1 py-1.5">
+          <span className="size-3.5 shrink-0 rounded-[4px] border border-line-strong" />
+          <span className="flex-1 truncate">{example.text}</span>
+          <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-xs text-fg-muted">
+            {example.due}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function PromisesScreen(): React.JSX.Element {
   const { t } = useTranslation()
   const { items, loading, loaded, error, load } = usePromises()
@@ -114,8 +134,20 @@ export function PromisesScreen(): React.JSX.Element {
           )}
           {loading && !loaded && <Spinner label={t('common.loading')} />}
           {error && <p className="m-0 text-fg-muted">{t('promises.failed')}</p>}
-          {loaded && visible.length === 0 && hasNames && (
-            <p className="m-0 text-fg-subtle">{t('promises.empty')}</p>
+          {loaded && visible.length === 0 && !error && (
+            <EmptyState
+              icon={ListChecks}
+              title={t('promises.emptyTitle')}
+              body={t('promises.emptyBody')}
+              preview={<PromisePreview />}
+            >
+              <Button size="sm" disabled={loading} onClick={() => void load()}>
+                {t('promises.scan')}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => go('sources')}>
+                {t('sources.add')}
+              </Button>
+            </EmptyState>
           )}
           {groups.map((group) => {
             const list = visible

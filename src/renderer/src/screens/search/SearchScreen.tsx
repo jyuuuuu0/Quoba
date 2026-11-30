@@ -1,7 +1,8 @@
-import { PanelRight } from 'lucide-react'
+import { MessageSquareText, PanelRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Panel } from '@/components/layout/Panel'
 import { Button } from '@/components/ui/Button'
+import { PromptChip } from '@/components/ui/PromptChip'
 import { Spinner } from '@/components/ui/Spinner'
 import { useShortcut } from '@/lib/shortcuts'
 import { isSourceId } from '@shared/sources'
@@ -20,21 +21,18 @@ function Suggestions(): React.JSX.Element {
   const run = useSearch((state) => state.run)
   const suggestions = t('search.suggestions', { returnObjects: true }) as string[]
   return (
-    <div className="mt-6 flex flex-col gap-2">
+    <div className="mt-6 flex flex-col gap-2.5">
       <span className="text-xs text-fg-subtle">{t('search.tryAsking')}</span>
-      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+      <div className="flex flex-wrap gap-2">
         {suggestions.map((suggestion) => (
-          <li key={suggestion}>
-            <button
-              type="button"
-              onClick={() => void run(suggestion)}
-              className="text-left text-fg-muted hover:text-fg"
-            >
-              {suggestion}
-            </button>
-          </li>
+          <PromptChip
+            key={suggestion}
+            icon={MessageSquareText}
+            label={suggestion}
+            onClick={() => void run(suggestion)}
+          />
         ))}
-      </ul>
+      </div>
     </div>
   )
 }
