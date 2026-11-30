@@ -18,7 +18,8 @@
     "notSet": "Not set"
   },
   "language": {
-    "label": "Language"
+    "label": "Language",
+    "system": "System"
   },
   "nav": {
     "label": "Main",
@@ -215,8 +216,6 @@
     },
     "general": {
       "languageHelp": "Menus, labels and dates. Messages stay in their original language.",
-      "followSystem": "Follow system language",
-      "followSystemHelp": "Switch automatically when your computer's language changes.",
       "launchAtLogin": "Launch at login",
       "launchAtLoginHelp": "Keeps new messages indexed in the background.",
       "names": "Your names in chats",
