@@ -96,7 +96,8 @@
       "errors": {
         "needs-login": "터미널에서 gh auth login으로 GitHub CLI에 한 번 로그인한 뒤 다시 연결을 누르세요. 아니면 아래에 액세스 토큰을 붙여 넣어도 돼요.",
         "invalid-token": "GitHub가 이 토큰을 받아들이지 않았어요. 토큰을 확인하고 다시 시도하세요.",
-        "network": "GitHub에 연결하지 못했어요. 인터넷 연결을 확인하세요."
+        "network": "GitHub에 연결하지 못했어요. 인터넷 연결을 확인하세요.",
+        "rate-limited": "GitHub 요청 한도에 걸렸어요. 몇 분 뒤에 다시 연결을 눌러 주세요."
       },
       "addByName": "{{repo}} 추가",
       "saveFailed": "저장하지 못했어요. 다시 시도하세요."

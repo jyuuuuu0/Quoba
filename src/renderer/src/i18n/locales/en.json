@@ -97,7 +97,8 @@
       "errors": {
         "needs-login": "Sign in once with the GitHub CLI (run gh auth login in a terminal) and press Connect again — or paste an access token below.",
         "invalid-token": "GitHub did not accept that token. Check it and try again.",
-        "network": "Could not reach GitHub. Check your internet connection."
+        "network": "Could not reach GitHub. Check your internet connection.",
+        "rate-limited": "GitHub is limiting requests right now. Wait a few minutes and press Connect again."
       },
       "addByName": "Add {{repo}}",
       "saveFailed": "Could not save. Try again."
