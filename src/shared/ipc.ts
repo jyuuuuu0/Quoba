@@ -10,6 +10,16 @@ import type {
 } from './engine'
 import type { Settings, SettingsPatch } from './settings'
 
+/** Result of connecting GitHub: the account and the repositories it can read, or why it failed. */
+export type GithubConnection =
+  | { status: 'connected'; login: string; repos: string[]; via: 'gh' | 'token' }
+  /** No token saved and the GitHub CLI is not signed in. */
+  | { status: 'needs-login' }
+  | { status: 'invalid-token' }
+  /** GitHub's rate limit: the token is fine, try again later. */
+  | { status: 'rate-limited' }
+  | { status: 'network' }
+
 /** Everything the window can ask the main process for. */
 export interface QuobaInvoke {
   'settings:get': { params: void; result: Settings }
@@ -24,6 +34,8 @@ export interface QuobaInvoke {
   'sources:probe': { params: void; result: SourceProbe[] }
   'sources:pickFolder': { params: void; result: string | null }
   'sources:setToken': { params: { sourceId: 'github'; token: string | null }; result: void }
+  /** Connects with the given token, else the saved one, else the GitHub CLI's login. */
+  'github:connect': { params: { token?: string }; result: GithubConnection }
   'auth:status': { params: void; result: AuthStatus }
   'auth:login': { params: void; result: AuthStatus }
   'auth:cancel': { params: void; result: void }

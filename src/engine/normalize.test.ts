@@ -23,6 +23,20 @@ describe('isMyName', () => {
     expect(isMyName('지민', ['동키'])).toBe(false)
     expect(isMyName(undefined, ['동키'])).toBe(false)
   })
+
+  it('matches any of the names used in different apps', () => {
+    const names = ['동키', 'jiyu_dev', 'jiyu@gsm.hs.kr']
+    expect(isMyName('jiyu_dev', names)).toBe(true)
+    expect(isMyName('김지유 <jiyu@gsm.hs.kr>', names)).toBe(true)
+    expect(isMyName('"동키" <other@example.com>', names)).toBe(true)
+    expect(isMyName('Minji <minji@gsm.hs.kr>', names)).toBe(false)
+    expect(isMyName("O'Connor <me@example.com>", ["O'Connor"])).toBe(true)
+    expect(isMyName("'동키' <other@example.com>", names)).toBe(true)
+    expect(isMyName('동키 <업무>', ['동키 <업무>'])).toBe(true)
+    expect(isMyName("'t Hooft <me@example.com>", ["'t Hooft"])).toBe(true)
+    expect(isMyName('민지 <jiyu_dev>', ['jiyu_dev'])).toBe(false)
+    expect(isMyName('민지 <jiyu_dev>', ['민지'])).toBe(false)
+  })
 })
 
 describe('toSearchHit', () => {
