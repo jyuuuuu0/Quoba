@@ -154,8 +154,15 @@
       "indexing": "まだソースをインデックス中です。終わると結果が自動で更新されます。",
       "indexingProgress": "まだインデックス中です（{{processed}}/{{total}}）。終わると結果が自動で更新されます。",
       "starting": "検索エンジンを起動しています。",
-      "indexError": "インデックスに失敗したため、まだ検索できない内容があります: {{error}}",
-      "skipped": "{{source}} は検索できませんでした: {{reason}}"
+      "indexError": "インデックスに失敗したため、まだ検索できない内容があります: {{error}}"
+    },
+    "skip": {
+      "missing-tool": "{{source}} はスキップしました。接続プログラム（{{tool}}）がインストールされていません。",
+      "model": "{{source}} はスキップしました。検索モデルがまだ準備できていません。",
+      "not-running": "{{source}} はスキップしました。現在実行されていません。",
+      "other": "{{source}} は検索できませんでした。",
+      "install": "接続方法を見る",
+      "details": "詳細"
     }
   },
   "answer": {

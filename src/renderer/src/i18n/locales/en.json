@@ -157,8 +157,15 @@
       "indexing": "Still indexing your sources — results refresh automatically when it finishes.",
       "indexingProgress": "Still indexing ({{processed}} of {{total}}) — results refresh automatically when it finishes.",
       "starting": "The search engine is still starting.",
-      "indexError": "Indexing failed, so some content is not searchable yet: {{error}}",
-      "skipped": "Skipped {{source}}: {{reason}}"
+      "indexError": "Indexing failed, so some content is not searchable yet: {{error}}"
+    },
+    "skip": {
+      "missing-tool": "{{source}} was skipped: its connector ({{tool}}) is not installed.",
+      "model": "{{source}} was skipped: the search model is not ready yet.",
+      "not-running": "{{source}} was skipped: it is not running right now.",
+      "other": "{{source}} could not be searched.",
+      "install": "How to connect",
+      "details": "Details"
     }
   },
   "answer": {

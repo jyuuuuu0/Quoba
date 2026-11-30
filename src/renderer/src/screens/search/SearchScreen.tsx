@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/Button'
 import { PromptChip } from '@/components/ui/PromptChip'
 import { Spinner } from '@/components/ui/Spinner'
 import { useShortcut } from '@/lib/shortcuts'
-import { isSourceId } from '@shared/sources'
+import { getSource, isSourceId } from '@shared/sources'
+import { classifySkip } from '@/lib/skip-reason'
 import { useEngine } from '@/stores/engine'
 import { useNavigation } from '@/stores/navigation'
 import { useSearch } from '@/stores/search'
@@ -39,10 +40,12 @@ function Suggestions(): React.JSX.Element {
 
 /**
  * Explains why results may be missing: the index is still building or failed, or some sources
- * did not run. Without this, "nothing found" looks the same as "not indexed yet".
+ * did not run. Each skipped source gets one short line with what to do; AutoRAG's own message is
+ * kept behind "Details" for troubleshooting.
  */
 function SearchNotes(): React.JSX.Element | null {
   const { t } = useTranslation()
+  const go = useNavigation((state) => state.go)
   const status = useEngine((state) => state.status)
   const unsearched = useSearch((state) => state.unsearched)
   const notes: string[] = []
@@ -60,17 +63,56 @@ function SearchNotes(): React.JSX.Element | null {
   } else if (status.state === 'error') {
     notes.push(t('search.notes.indexError', { error: status.error ?? '' }))
   }
-  for (const item of unsearched) {
-    const name = isSourceId(item.source) ? t(`sourceNames.${item.source}`) : item.source
-    notes.push(t('search.notes.skipped', { source: name, reason: item.reason }))
-  }
-  if (notes.length === 0) return null
+  const skipped = unsearched.map((item) => {
+    const source = isSourceId(item.source) ? getSource(item.source) : undefined
+    const name = source ? t(`sourceNames.${source.id}`) : item.source
+    const kind = classifySkip(item.reason)
+    return { ...item, name, kind, tool: source?.cli ?? name }
+  })
+  if (notes.length === 0 && skipped.length === 0) return null
   return (
-    <ul className="m-0 flex list-none flex-col gap-1 p-0 text-xs text-fg-subtle">
+    <div className="flex flex-col gap-1.5 text-xs text-fg-subtle">
       {notes.map((note) => (
-        <li key={note}>{note}</li>
+        <p key={note} className="m-0">
+          {note}
+        </p>
       ))}
-    </ul>
+      {skipped.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {skipped.map((item) => (
+            <li key={item.source} className="flex flex-wrap items-center gap-x-2">
+              <span>{t(`search.skip.${item.kind}`, { source: item.name, tool: item.tool })}</span>
+              {item.kind === 'missing-tool' && (
+                <button
+                  type="button"
+                  onClick={() => go('sources')}
+                  className="text-fg-muted underline-offset-2 hover:text-fg hover:underline"
+                >
+                  {t('search.skip.install')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {skipped.length > 0 && (
+        <details className="mt-0.5">
+          <summary className="cursor-default text-fg-faint hover:text-fg-subtle">
+            {t('search.skip.details')}
+          </summary>
+          <ul
+            data-selectable
+            className="m-0 mt-1 flex list-none flex-col gap-1 p-0 break-words text-fg-faint"
+          >
+            {skipped.map((item) => (
+              <li key={item.source}>
+                {item.name}: {item.reason}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   )
 }
 
