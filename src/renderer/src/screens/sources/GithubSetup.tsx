@@ -29,6 +29,22 @@ export function GithubSetup(): React.JSX.Element {
   const [filter, setFilter] = useState('')
   // Repositories typed in by name: the list only holds the 300 most recently pushed.
   const [added, setAdded] = useState<string[]>([])
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'failed'>('idle')
+
+  const savePicked = async (): Promise<void> => {
+    setSaveState('saving')
+    try {
+      await save('github', (current) => {
+        const before = current.repos?.length ?? 0
+        // Same rule as other list sources: first pick turns it on, empty turns it off.
+        const enabled = picked.length === 0 ? false : before === 0 ? true : current.enabled
+        return { repos: picked, enabled }
+      })
+      setSaveState('idle')
+    } catch {
+      setSaveState('failed')
+    }
+  }
 
   const connect = async (typed?: string): Promise<void> => {
     setConnecting(true)
@@ -121,20 +137,19 @@ export function GithubSetup(): React.JSX.Element {
           <Button
             size="sm"
             variant="primary"
-            onClick={() =>
-              void save('github', (current) => {
-                const before = current.repos?.length ?? 0
-                // Same rule as other list sources: first pick turns it on, empty turns it off.
-                const enabled = picked.length === 0 ? false : before === 0 ? true : current.enabled
-                return { repos: picked, enabled }
-              })
-            }
+            disabled={saveState === 'saving'}
+            onClick={() => void savePicked()}
           >
             {t('common.save')}
           </Button>
           <span className="text-xs text-fg-subtle">
             {t('sources.github.pickedCount', { count: picked.length })}
           </span>
+          {saveState === 'failed' && (
+            <span role="alert" className="text-xs text-amber-300/90">
+              {t('sources.github.saveFailed')}
+            </span>
+          )}
         </div>
       </div>
     )

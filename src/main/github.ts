@@ -9,7 +9,10 @@ const API = 'https://api.github.com'
  */
 export function ghCliToken(): Promise<string | undefined> {
   return new Promise((resolve) => {
-    execFile('gh', ['auth', 'token'], { timeout: 10_000, windowsHide: true }, (error, stdout) => {
+    // Ask for the github.com login only: with GH_HOST set to a company server, a bare
+    // `gh auth token` would hand over that server's token, which must not go to api.github.com.
+    const args = ['auth', 'token', '--hostname', 'github.com']
+    execFile('gh', args, { timeout: 10_000, windowsHide: true }, (error, stdout) => {
       const token = stdout.trim()
       resolve(error || !token ? undefined : token)
     })

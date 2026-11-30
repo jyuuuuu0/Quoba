@@ -100,7 +100,8 @@
         "invalid-token": "GitHub did not accept that token. Check it and try again.",
         "network": "Could not reach GitHub. Check your internet connection."
       },
-      "addByName": "Add {{repo}}"
+      "addByName": "Add {{repo}}",
+      "saveFailed": "Could not save. Try again."
     },
     "rss": {
       "feeds": "Feed URLs, one per line"
