@@ -120,7 +120,8 @@ export function GithubSetup(): React.JSX.Element {
               className="flex gap-2"
               onSubmit={(event) => {
                 event.preventDefault()
-                if (token.trim()) void connect(token.trim())
+                // Enter bypasses the disabled button; never run two connects at once.
+                if (!connecting && token.trim()) void connect(token.trim())
               }}
             >
               <input
