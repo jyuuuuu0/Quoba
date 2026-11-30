@@ -104,7 +104,8 @@ export function isMyName(author: string | undefined, myNames: readonly string[])
         .trim()
         .replace(/^["']+|["']+$/g, '')
     : author
-  const candidates = [display, email].filter((part): part is string => !!part && part.trim() !== '')
+  // Keep the raw author too: an app name can itself contain angle brackets, like `동키 <업무>`.
+  const candidates = [author, display, email].filter((part): part is string => !!part && part.trim() !== '')
   const normalized = candidates.map(normalizeName)
   return myNames.some((name) => name.trim() !== '' && normalized.includes(normalizeName(name)))
 }
