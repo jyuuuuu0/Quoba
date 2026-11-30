@@ -11,6 +11,8 @@ files:
 # @autorag/librarian은 별도 프로세스(CLI)로도 실행되므로 asar 밖에 둔다
 asarUnpack:
   - node_modules/@autorag/**
+  # 임베딩 모델을 돌리는 네이티브 애드온(.node)은 asar 안에서 로드할 수 없다
+  - node_modules/@nomadamas/**
   - resources/**
 extraResources:
   - from: resources/brand
