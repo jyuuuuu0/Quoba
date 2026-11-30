@@ -54,8 +54,11 @@ export function GithubSetup(): React.JSX.Element {
       const result = await api.invoke('github:connect', typed ? { token: typed } : {})
       if (attempt !== latest.current) return
       setConnection(result)
-      setToken('')
-      if (result.status === 'connected') setReplacing(false)
+      // Clear the typed token only once it worked, so a failed attempt can be retried as is.
+      if (result.status === 'connected') {
+        setToken('')
+        setReplacing(false)
+      }
     } catch {
       if (attempt === latest.current) setConnection({ status: 'network' })
     } finally {
