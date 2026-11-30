@@ -19,7 +19,10 @@ export function ghCliToken(): Promise<string | undefined> {
   })
 }
 
-async function get<T>(path: string, token: string): Promise<{ status: number; body?: T }> {
+async function get<T>(
+  path: string,
+  token: string
+): Promise<{ status: number; rateLimited: boolean; body?: T }> {
   const response = await fetch(`${API}${path}`, {
     headers: {
       Accept: 'application/vnd.github+json',
@@ -29,13 +32,22 @@ async function get<T>(path: string, token: string): Promise<{ status: number; bo
     },
     signal: AbortSignal.timeout(15_000)
   })
-  return { status: response.status, body: response.ok ? ((await response.json()) as T) : undefined }
+  // GitHub answers 403 (or 429) with no requests left when a valid token hits the rate limit.
+  const rateLimited =
+    response.status === 429 ||
+    (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0')
+  return {
+    status: response.status,
+    rateLimited,
+    body: response.ok ? ((await response.json()) as T) : undefined
+  }
 }
 
 /** Checks a token and lists the repositories it can read, most recently pushed first. */
 export async function describeAccount(token: string, via: 'gh' | 'token'): Promise<GithubConnection> {
   try {
     const user = await get<{ login: string }>('/user', token)
+    if (user.rateLimited) return { status: 'rate-limited' }
     if (user.status === 401 || user.status === 403) return { status: 'invalid-token' }
     if (!user.body) return { status: 'network' }
     const repos: string[] = []
@@ -46,6 +58,7 @@ export async function describeAccount(token: string, via: 'gh' | 'token'): Promi
         token
       )
       // A failed page is an error, not an empty list: say so instead of showing a partial list.
+      if (result.rateLimited) return { status: 'rate-limited' }
       if (!result.body) return { status: 'network' }
       repos.push(...result.body.map((repo) => repo.full_name))
       if (result.body.length < 100) break
