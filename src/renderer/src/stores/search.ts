@@ -112,16 +112,20 @@ export const useSearch = create<SearchState>((set, get) => ({
         error: error instanceof Error ? error.message : String(error)
       })
     }
+    // The index may have become ready while this search was loading.
+    refreshAfterReady()
   }
 }))
 
 /**
- * When indexing finishes, refresh the results of a search made while it was running. Only the
- * result list is fetched again: the AI answer and the user's selection stay as they are.
+ * Fetches the result list again for a search made before the index was ready. Only the list is
+ * replaced: the AI answer and the user's selection stay as they are. Shared by the ready event and
+ * by a search that was still loading when the index became ready.
  */
-useEngine.subscribe((state, previous) => {
-  if (state.status.state !== 'ready' || previous.status.state === 'ready' || !ranBeforeReady) return
+function refreshAfterReady(): void {
+  if (!ranBeforeReady || useEngine.getState().status.state !== 'ready') return
   const { query, filters, loading } = useSearch.getState()
+  // Still loading: the search's own completion calls this again.
   if (!query.trim() || loading) return
   ranBeforeReady = false
   const run = currentRun
@@ -133,11 +137,17 @@ useEngine.subscribe((state, previous) => {
         hits: response.hits,
         partial: response.unsearched.length > 0,
         unsearched: response.unsearched,
+        // A failure from before the index was ready no longer applies.
+        error: undefined,
         selection:
           current.selection ?? (response.hits[0] ? { kind: 'hit', hit: response.hits[0] } : undefined)
       }))
     })
     .catch(() => undefined)
+}
+
+useEngine.subscribe((state, previous) => {
+  if (state.status.state === 'ready' && previous.status.state !== 'ready') refreshAfterReady()
 })
 
 api.on('answer', ({ requestId, event }) => {
