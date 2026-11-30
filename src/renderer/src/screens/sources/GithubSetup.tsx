@@ -155,7 +155,9 @@ export function GithubSetup(): React.JSX.Element {
               {t(`sources.github.errors.${connection.status}`)}
             </p>
           )}
-          {(connection?.status === 'needs-login' || connection?.status === 'invalid-token') && tokenForm}
+          {/* Keep the form after a failed token swap too, so the typed token can be retried. */}
+          {(replacing || connection?.status === 'needs-login' || connection?.status === 'invalid-token') &&
+            tokenForm}
         </>
       )}
 
