@@ -67,6 +67,19 @@ function getAuth(): Promise<DazziAuth> {
 }
 
 /** Writes AutoRAG's config from Quoba's settings and rebuilds the model-free runtime. */
+/**
+ * Sources whose companion CLI the last probe could not find. They stay switched on in settings
+ * (the user may install the tool later) but are left out of AutoRAG's config, so indexing and
+ * search do not fail on them every time.
+ */
+let missingTools = new Set<string>()
+let probedOnce = false
+
+/** Enabled sources AutoRAG cannot run because their CLI is missing. */
+function enabledMissing(): string[] {
+  return settings ? Object.keys(buildDatasources(settings)).filter((id) => missingTools.has(id)) : []
+}
+
 async function configure(next: Settings): Promise<void> {
   settings = next
   const lib = await librarian()
@@ -79,9 +92,18 @@ async function configure(next: Settings): Promise<void> {
   // writeDefaultConfig pins the AI provider that was available when the file was created
   // (OpenRouter before sign-in). Drop those pins so AutoRAG picks Dazzi once the user signs in.
   const { jev: _jev, queryDecomposition: _queryDecomposition, ...raw } = lib.readRawConfigObject(configPath)
-  lib.writeConfigObject(configPath, { ...raw, searchPaths, datasources: buildDatasources(next) })
+  const datasources = Object.fromEntries(
+    Object.entries(buildDatasources(next)).filter(([id]) => !missingTools.has(id))
+  )
+  lib.writeConfigObject(configPath, { ...raw, searchPaths, datasources })
   lite = lib.createAutoRAGLite({ env, cwd: autoragHome })
   if (status.state === 'starting') setStatus({ state: 'ready' })
+  // Check the CLIs once per launch, without blocking startup, so a missing one is skipped even
+  // if the user never opens the Sources screen.
+  if (!probedOnce && Object.keys(buildDatasources(next)).length > 0) {
+    probedOnce = true
+    probeSources().catch((error: unknown) => console.error('Source check failed', error))
+  }
 }
 
 function requireLite(): Lite {
@@ -128,9 +150,15 @@ async function search(params: EngineMethods['search']['params']): Promise<Search
   // chat app that failed to start), so search the ones it knows and report the rest as skipped.
   const known = new Set(runtime.listDatasources().map((datasource) => datasource.datasourceId))
   const wanted = sources.filter((id) => id !== 'files')
-  const skipped: UnsearchedSource[] = wanted
-    .filter((id) => !known.has(id))
-    .map((source) => ({ source, reason: 'not running' }))
+  // Sources left out because their CLI is missing are reported once, with a reason the screen can
+  // turn into "install this tool"; anything else not running is reported as such.
+  const missing = (sources.length > 0 ? wanted : enabledMissing()).filter((id) => missingTools.has(id))
+  const skipped: UnsearchedSource[] = [
+    ...missing.map((source) => ({ source, reason: 'binary-missing' })),
+    ...wanted
+      .filter((id) => !known.has(id) && !missingTools.has(id))
+      .map((source) => ({ source, reason: 'not running' }))
+  ]
   const selection =
     sources.length > 0
       ? { datasourceIds: wanted.filter((id) => known.has(id)), local: sources.includes('files') }
@@ -293,13 +321,25 @@ async function probeSources(): Promise<SourceProbe[]> {
       datasources?: { name: string; state: 'configured' | 'skipped' | 'blocked'; reason?: string }[]
     }
     const configured = new Set(Object.keys(settings ? buildDatasources(settings) : {}))
-    return (report.datasources ?? []).flatMap((entry): SourceProbe[] => {
+    const probes = (report.datasources ?? []).flatMap((entry): SourceProbe[] => {
       if (!isSourceId(entry.name)) return []
       if (entry.state === 'configured')
         return [{ id: entry.name, state: configured.has(entry.name) ? 'connected' : 'ready' }]
       if (entry.state === 'skipped') return [{ id: entry.name, state: 'missing-tool', detail: entry.reason }]
       return [{ id: entry.name, state: 'error', detail: entry.reason }]
     })
+    const nextMissing = new Set(
+      probes.filter((probe) => probe.state === 'missing-tool').map((probe) => probe.id)
+    )
+    const changed =
+      nextMissing.size !== missingTools.size || [...nextMissing].some((id) => !missingTools.has(id))
+    missingTools = nextMissing
+    // A tool was installed or removed: rewrite AutoRAG's config and index what is now available.
+    if (changed && settings) {
+      await configure(settings)
+      void refresh().catch(() => undefined)
+    }
+    return probes
   } finally {
     rmSync(probeHome, { recursive: true, force: true })
   }
