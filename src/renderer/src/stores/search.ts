@@ -45,6 +45,9 @@ const idleAnswer: AnswerState = { phase: 'idle', text: '', citations: [] }
 let currentRun = 0
 // Set when a search ran before the index was ready, so its results can be filled in afterwards.
 let ranBeforeReady = false
+// The query and filters of the last submitted search. The refresh uses these, not the text box,
+// which may already hold an edited query that was never submitted.
+let lastRequest: { query: string; filters: SearchFilters } | undefined
 
 export const useSearch = create<SearchState>((set, get) => ({
   query: '',
@@ -73,6 +76,7 @@ export const useSearch = create<SearchState>((set, get) => ({
     set({ query, loading: true, error: undefined, unsearched: [], selection: undefined, answer: idleAnswer })
 
     const request = { query, filters: get().filters }
+    lastRequest = request
     ranBeforeReady = useEngine.getState().status.state !== 'ready'
     // Search results never need sign-in; the AI answer starts alongside them when signed in.
     // AI answers cannot be limited to my own messages, so "said by me" shows results only.
@@ -124,13 +128,13 @@ export const useSearch = create<SearchState>((set, get) => ({
  */
 function refreshAfterReady(): void {
   if (!ranBeforeReady || useEngine.getState().status.state !== 'ready') return
-  const { query, filters, loading } = useSearch.getState()
+  const request = lastRequest
   // Still loading: the search's own completion calls this again.
-  if (!query.trim() || loading) return
+  if (!request || useSearch.getState().loading) return
   ranBeforeReady = false
   const run = currentRun
   api
-    .invoke('search:run', { query, filters })
+    .invoke('search:run', request)
     .then((response) => {
       if (run !== currentRun) return
       useSearch.setState((current) => ({
