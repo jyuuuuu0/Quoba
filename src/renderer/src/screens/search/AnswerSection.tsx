@@ -83,7 +83,14 @@ export function AnswerSection(): React.JSX.Element | null {
         )}
       </span>
       {answer.phase === 'error' ? (
-        <p className="m-0 text-fg-muted">{t(`answer.errors.${answer.error ?? 'unknown'}`)}</p>
+        <div className="flex flex-col gap-1">
+          <p className="m-0 text-fg-muted">{t(`answer.errors.${answer.error ?? 'unknown'}`)}</p>
+          {answer.detail && (
+            <p data-selectable className="m-0 text-xs break-words text-fg-subtle">
+              {answer.detail}
+            </p>
+          )}
+        </div>
       ) : (
         answer.text && <AnswerText text={answer.text} />
       )}

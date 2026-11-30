@@ -35,11 +35,18 @@ export interface SearchHit {
   score: number
 }
 
+export interface UnsearchedSource {
+  /** A source id such as `kakao` or `files`, or AutoRAG's own surface name when it has no match. */
+  source: string
+  /** AutoRAG's reason, in English (for example "binary not found"). */
+  reason: string
+}
+
 export interface SearchResponse {
   query: string
   hits: SearchHit[]
   /** Sources that did not run for this query, so results may be partial. */
-  unsearched: string[]
+  unsearched: UnsearchedSource[]
   /** True when the index is older than the sources. */
   stale: boolean
 }
