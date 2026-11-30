@@ -84,8 +84,23 @@
     },
     "github": {
       "token": "GitHub 액세스 토큰",
-      "tokenPlaceholder": "액세스 토큰 (시스템 키체인에 보관)",
-      "repos": "저장소"
+      "tokenPlaceholder": "또는 액세스 토큰 붙여넣기 (시스템 키체인에 보관)",
+      "connect": "GitHub 연결",
+      "connecting": "연결하는 중…",
+      "connectedAs": "{{login}} 계정으로 연결됐어요. 이슈와 PR을 검색할 저장소를 고르세요.",
+      "filter": "저장소 검색 또는 owner/repo 입력해서 추가",
+      "noRepos": "맞는 저장소가 없어요.",
+      "pickedCount_other": "{{count}}개 선택됨",
+      "saved": "검색 중인 저장소: {{repos}}",
+      "useToken": "연결",
+      "errors": {
+        "needs-login": "터미널에서 gh auth login으로 GitHub CLI에 한 번 로그인한 뒤 다시 연결을 누르세요. 아니면 아래에 액세스 토큰을 붙여 넣어도 돼요.",
+        "invalid-token": "GitHub가 이 토큰을 받아들이지 않았어요. 토큰을 확인하고 다시 시도하세요.",
+        "network": "GitHub에 연결하지 못했어요. 인터넷 연결을 확인하세요.",
+        "rate-limited": "GitHub 요청 한도에 걸렸어요. 몇 분 뒤에 다시 연결을 눌러 주세요."
+      },
+      "addByName": "{{repo}} 추가",
+      "saveFailed": "저장하지 못했어요. 다시 시도하세요."
     },
     "rss": {
       "feeds": "피드 주소, 한 줄에 하나"
