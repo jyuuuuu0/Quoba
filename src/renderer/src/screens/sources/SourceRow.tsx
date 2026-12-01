@@ -202,7 +202,8 @@ export function SourceRow({ source }: { source: SourceDefinition }): React.JSX.E
   const needsSetup = source.setup === 'cli' && probe?.state === 'needs-setup'
   // AutoRAG does not run this source on this operating system at all (KakaoTalk outside macOS).
   const unsupported = probe?.state === 'unsupported'
-  const hasFields = source.setup !== 'cli' || source.id === 'mail'
+  // Discord keeps its panel after setup so newer messages can be imported again.
+  const hasFields = source.setup !== 'cli' || source.id === 'mail' || source.id === 'discord'
   // Folder, repo and feed sources can be switched off without losing what was entered.
   const hasConfig =
     (options?.paths?.length ?? 0) + (options?.repos?.length ?? 0) + (options?.feeds?.length ?? 0) > 0
@@ -258,7 +259,7 @@ export function SourceRow({ source }: { source: SourceDefinition }): React.JSX.E
       {open && (
         <div className="flex flex-col gap-3 pb-4 pl-8">
           {/* Discord is the one CLI source Quoba can install and set up by itself. */}
-          {source.id === 'discord' && (needsTool || needsSetup) && <DiscordConnect />}
+          {source.id === 'discord' && <DiscordConnect installed={!needsTool} />}
           {needsTool && source.id !== 'discord' && (
             <div className="flex flex-col gap-1.5 text-sm text-fg-muted">
               <p className="m-0">{t('sources.installHelp', { tool: source.cli })}</p>
@@ -276,7 +277,7 @@ export function SourceRow({ source }: { source: SourceDefinition }): React.JSX.E
               {probe?.detail && <p className="m-0 text-xs text-fg-subtle">{probe.detail}</p>}
             </div>
           )}
-          {hasFields && <SetupFields source={source} />}
+          {hasFields && source.id !== 'discord' && <SetupFields source={source} />}
         </div>
       )}
     </li>

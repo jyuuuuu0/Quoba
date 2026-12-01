@@ -9,7 +9,7 @@ import { useSources } from '@/stores/sources'
  * One button for Discord: Quoba downloads discrawl (verified release), imports what the Discord
  * app has cached on this computer, and indexes it. No bot token and no terminal needed.
  */
-export function DiscordConnect(): React.JSX.Element {
+export function DiscordConnect({ installed }: { installed: boolean }): React.JSX.Element {
   const { t } = useTranslation()
   const probe = useSources((state) => state.probe)
   const [state, setState] = useState<'idle' | 'working' | 'done' | 'failed'>('idle')
@@ -34,7 +34,11 @@ export function DiscordConnect(): React.JSX.Element {
       <div className="flex flex-wrap items-center gap-3">
         <Button size="sm" variant="primary" disabled={state === 'working'} onClick={() => void connect()}>
           <Download aria-hidden="true" size={14} />
-          {state === 'working' ? t('sources.discord.working') : t('sources.discord.connect')}
+          {state === 'working'
+            ? t('sources.discord.working')
+            : installed
+              ? t('sources.discord.reimport')
+              : t('sources.discord.connect')}
         </Button>
         {state === 'done' && (
           <span role="status" className="text-xs text-fg-subtle">
