@@ -117,15 +117,6 @@
       "account": "Mail account",
       "accountPlaceholder": "Account name set up in mailcrawl"
     },
-    "discord": {
-      "body": "Quoba installs discrawl for you and imports the messages the Discord app has stored on this computer. No bot token needed.",
-      "connect": "Install and import",
-      "working": "Installing and importing… this can take a few minutes",
-      "done": "Done. Discord messages are being indexed.",
-      "failed": "Could not finish. Make sure the Discord app has been opened on this computer, then try again.",
-      "note": "Only messages the Discord app has cached are imported, not your whole history. Run it again later to add newer ones.",
-      "reimport": "Import new messages"
-    },
     "kakao": {
       "open": "Import chats",
       "stepPc": "KakaoTalk for PC: open a chat, choose ☰ menu → Export chat, and save it as a .txt file.",
@@ -141,6 +132,28 @@
       "summary_other": "{{messages}} messages · {{from}} – {{to}}",
       "remove": "Remove {{room}}",
       "note": "Imports are a snapshot: export and import again to add newer messages. The files stay on this computer."
+    },
+    "auto": {
+      "title": "Connect at once",
+      "intro": "Quoba installs the helper programs and imports what the {{apps}} apps have stored on this computer. No tokens or sign-ins needed.",
+      "connectAll": "Connect all",
+      "workingAll": "Connecting… this can take a few minutes",
+      "connected": "connected",
+      "skipped": "skipped (open the {{app}} app on this computer once, then try again)",
+      "manual": "KakaoTalk (import exported chats), Mail (account) and GitHub (sign in) need a step from you: open each one below.",
+      "body": "Quoba installs {{tool}} for you and imports what the {{app}} app has stored on this computer. No token needed.",
+      "connect": "Install and import",
+      "reimport": "Import new messages",
+      "working": "Installing and importing… this can take a few minutes",
+      "done": "Done. Indexing now.",
+      "failed": "Could not finish. Open the {{app}} app on this computer once, then try again.",
+      "note": "Only what the {{app}} app has stored on this computer is imported, not your whole history. Import again later to add newer messages.",
+      "tools": {
+        "discord": "discrawl",
+        "telegram": "telecrawl",
+        "slack": "slacrawl",
+        "notion": "notcrawl"
+      }
     }
   },
   "sourceNames": {

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { useEngine } from '@/stores/engine'
 import { useSources } from '@/stores/sources'
+import { AutoConnectAll } from './AutoConnectAll'
 import { SourceRow } from './SourceRow'
 
 const GROUPS: SourceKind[] = ['chat', 'mail', 'notes', 'files', 'code', 'web']
@@ -49,6 +50,7 @@ export function SourcesScreen(): React.JSX.Element {
       <main className="scroll-thin flex-1 overflow-y-auto px-10 py-8">
         <div className="mx-auto flex max-w-[720px] flex-col gap-8">
           <p className="m-0 text-fg-muted">{t('sources.intro')}</p>
+          <AutoConnectAll />
           {probeFailed && (
             <p role="alert" className="m-0 text-sm text-fg-subtle">
               {t('sources.probeFailed')}
