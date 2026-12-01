@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { ChevronDown, FolderPlus, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AUTO_PLATFORMS, isAutoSource } from '@shared/auto-connect'
 import type { SourceSettings } from '@shared/settings'
 import type { SourceDefinition } from '@shared/sources'
 import { Button } from '@/components/ui/Button'
@@ -9,7 +10,7 @@ import { SourceIcon } from '@/components/ui/SourceIcon'
 import { Switch } from '@/components/ui/Switch'
 import { useSettings } from '@/stores/settings'
 import { useSources } from '@/stores/sources'
-import { DiscordConnect } from './DiscordConnect'
+import { ToolConnect } from './ToolConnect'
 import { GithubSetup } from './GithubSetup'
 import { KakaoImport } from './KakaoImport'
 
@@ -205,10 +206,10 @@ export function SourceRow({ source }: { source: SourceDefinition }): React.JSX.E
   const needsSetup = source.setup === 'cli' && probe?.state === 'needs-setup'
   // AutoRAG does not run this source on this operating system at all (KakaoTalk outside macOS).
   const unsupported = probe?.state === 'unsupported'
-  // Discord keeps its panel after setup so newer messages can be imported again; KakaoTalk always
-  // has one, since importing exports works on every OS.
-  const hasFields =
-    source.setup !== 'cli' || source.id === 'mail' || source.id === 'discord' || source.id === 'kakaotalk'
+  // Sources Quoba installs and imports by itself on this OS keep their panel after setup, so newer
+  // messages can be imported again; KakaoTalk always has one, since importing exports works anywhere.
+  const auto = isAutoSource(source.id) && AUTO_PLATFORMS[source.id].includes(window.quoba.platform)
+  const hasFields = source.setup !== 'cli' || source.id === 'mail' || source.id === 'kakaotalk' || auto
   const importedChats = source.id === 'kakaotalk' ? (options?.imports?.length ?? 0) : 0
   // Folder, repo and feed sources can be switched off without losing what was entered.
   const hasConfig =
@@ -271,9 +272,8 @@ export function SourceRow({ source }: { source: SourceDefinition }): React.JSX.E
       </div>
       {open && (
         <div className="flex flex-col gap-3 pb-4 pl-8">
-          {/* Discord is the one CLI source Quoba can install and set up by itself. */}
-          {source.id === 'discord' && <DiscordConnect installed={!needsTool} />}
-          {needsTool && source.id !== 'discord' && (
+          {auto && isAutoSource(source.id) && <ToolConnect source={source.id} installed={!needsTool} />}
+          {needsTool && !auto && (
             <div className="flex flex-col gap-1.5 text-sm text-fg-muted">
               <p className="m-0">{t('sources.installHelp', { tool: source.cli })}</p>
               {source.cliPackage && (
@@ -284,13 +284,13 @@ export function SourceRow({ source }: { source: SourceDefinition }): React.JSX.E
               {probe?.detail && <p className="m-0 text-xs text-fg-subtle">{probe.detail}</p>}
             </div>
           )}
-          {needsSetup && source.id !== 'discord' && (
+          {needsSetup && !auto && (
             <div className="flex flex-col gap-1.5 text-sm text-fg-muted">
               <p className="m-0">{t('sources.setupHelp', { tool: source.cli })}</p>
               {probe?.detail && <p className="m-0 text-xs text-fg-subtle">{probe.detail}</p>}
             </div>
           )}
-          {hasFields && source.id !== 'discord' && <SetupFields source={source} />}
+          {hasFields && !auto && <SetupFields source={source} />}
         </div>
       )}
     </li>

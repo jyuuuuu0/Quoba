@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { app } from 'electron'
+import { pickArchive } from './release'
 
 /**
  * Companion CLIs Quoba installs for the user, so connecting a source does not mean opening a
@@ -23,15 +24,49 @@ export interface ToolRelease {
   name: string
   version: string
   repo: string
-  /** Archive name for an OS (`windows` | `darwin` | `linux`) and CPU (`amd64` | `arm64`). */
-  archive: (os: string, arch: string) => string
+  /**
+   * The release's checksum file, which also lists every archive name. Several names are tried in
+   * order when a project's releases have used more than one.
+   */
+  checksums: readonly string[]
+  /** Operating systems the project publishes builds for. */
+  platforms: readonly NodeJS.Platform[]
 }
+
+const EVERY_OS = ['win32', 'darwin', 'linux'] as const
 
 export const DISCRAWL: ToolRelease = {
   name: 'discrawl',
   version: '0.21.0',
   repo: 'openclaw/discrawl',
-  archive: (os, arch) => `discrawl_0.21.0_${os}_${arch}.${os === 'windows' ? 'zip' : 'tar.gz'}`
+  checksums: ['checksums.txt'],
+  platforms: EVERY_OS
+}
+
+export const TELECRAWL: ToolRelease = {
+  name: 'telecrawl',
+  version: '0.6.0',
+  repo: 'openclaw/telecrawl',
+  checksums: ['checksums.txt'],
+  platforms: EVERY_OS
+}
+
+// No Windows builds are published for these two yet (see #41).
+export const SLACRAWL: ToolRelease = {
+  name: 'slacrawl',
+  version: '0.12.0',
+  repo: 'openclaw/slacrawl',
+  // Its package workflows publish SHA256SUMS; its GoReleaser config names sha256sums.txt.
+  checksums: ['SHA256SUMS', 'sha256sums.txt'],
+  platforms: ['darwin', 'linux']
+}
+
+export const NOTCRAWL: ToolRelease = {
+  name: 'notcrawl',
+  version: '0.6.13',
+  repo: 'openclaw/notcrawl',
+  checksums: ['sha256sums.txt'],
+  platforms: ['darwin', 'linux']
 }
 
 /** Where installed tools live; the engine puts this folder first on its PATH. */
@@ -51,6 +86,19 @@ function releaseTarget(): { os: string; arch: string } {
   const arch = { x64: 'amd64', arm64: 'arm64' }[process.arch as string]
   if (!os || !arch) throw new Error(`No release for ${process.platform}/${process.arch}`)
   return { os, arch }
+}
+
+/** The first checksum file the release has, trying each name in order. */
+async function downloadChecksums(base: string, names: readonly string[]): Promise<Buffer> {
+  let failure: unknown
+  for (const name of names) {
+    try {
+      return await download(`${base}/${name}`)
+    } catch (error) {
+      failure = error
+    }
+  }
+  throw failure ?? new Error('No checksum file configured')
 }
 
 async function download(url: string): Promise<Buffer> {
@@ -99,17 +147,17 @@ export function installedTool(tool: ToolRelease): string | undefined {
  * `tar`, which reads both .tar.gz and .zip (Windows 10 and later ship it).
  */
 export async function installTool(tool: ToolRelease): Promise<string> {
+  if (!tool.platforms.includes(process.platform)) {
+    throw new Error(`${tool.name} has no release for ${process.platform}`)
+  }
   const { os, arch } = releaseTarget()
-  const archive = tool.archive(os, arch)
   const base = `https://github.com/${tool.repo}/releases/download/v${tool.version}`
-  const [sums, bytes] = await Promise.all([download(`${base}/checksums.txt`), download(`${base}/${archive}`)])
-  const expected = sums
-    .toString('utf8')
-    .split(/\r?\n/)
-    .map((line) => line.trim().split(/\s+/))
-    .find(([, file]) => file === archive)?.[0]
+  const picked = pickArchive((await downloadChecksums(base, tool.checksums)).toString('utf8'), tool, os, arch)
+  if (!picked) throw new Error(`${tool.name} ${tool.version} has no release for ${os}/${arch}`)
+  const { archive } = picked
+  const bytes = await download(`${base}/${archive}`)
   const actual = createHash('sha256').update(bytes).digest('hex')
-  if (!expected || expected.toLowerCase() !== actual) throw new Error(`Checksum mismatch for ${archive}`)
+  if (picked.sha256 !== actual) throw new Error(`Checksum mismatch for ${archive}`)
 
   const work = mkdtempSync(join(tmpdir(), `quoba-${tool.name}-`))
   try {
