@@ -58,7 +58,10 @@
       "connected": "연결됨",
       "ready": "연결 가능",
       "needsTool": "{{tool}} 필요",
-      "error": "연결할 수 없음"
+      "error": "연결할 수 없음",
+      "unsupported": "{{os}} 전용",
+      "needsSetup": "설정 필요",
+      "checking": "확인 중…"
     },
     "groups": {
       "chat": "채팅",
@@ -162,7 +165,9 @@
       "not-running": "{{source}}은(는) 건너뛰었어요. 지금 실행되고 있지 않아요.",
       "other": "{{source}}은(는) 검색하지 못했어요.",
       "install": "연결 방법 보기",
-      "details": "자세히"
+      "details": "자세히",
+      "needs-setup": "{{source}}은(는) 건너뛰었어요. {{tool}}은 설치됐지만 아직 설정이 끝나지 않았어요.",
+      "unsupported": "{{source}}은(는) 건너뛰었어요. 이 컴퓨터의 운영체제에서는 쓸 수 없어요."
     }
   },
   "answer": {

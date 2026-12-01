@@ -58,7 +58,10 @@
       "connected": "接続済み",
       "ready": "接続可能",
       "needsTool": "{{tool}}が必要",
-      "error": "接続できません"
+      "error": "接続できません",
+      "unsupported": "{{os}} 専用",
+      "needsSetup": "設定が必要",
+      "checking": "確認中…"
     },
     "groups": {
       "chat": "チャット",
@@ -162,7 +165,9 @@
       "not-running": "{{source}} はスキップしました。現在実行されていません。",
       "other": "{{source}} は検索できませんでした。",
       "install": "接続方法を見る",
-      "details": "詳細"
+      "details": "詳細",
+      "needs-setup": "{{source}} はスキップしました。{{tool}} はインストール済みですが、まだ設定が完了していません。",
+      "unsupported": "{{source}} はスキップしました。このコンピューターの OS では使えません。"
     }
   },
   "answer": {

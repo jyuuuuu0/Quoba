@@ -104,6 +104,14 @@ function enabledAfter(current: SourceSettings, before: number, after: number): b
   return current.enabled
 }
 
+/** The operating system a source needs, for the "macOS only" badge. */
+function osName(platform: string | undefined): string {
+  if (platform === 'darwin') return 'macOS'
+  if (platform === 'win32') return 'Windows'
+  if (platform === 'linux') return 'Linux'
+  return platform ?? ''
+}
+
 /** Setup fields for sources that need more than a switch. */
 function SetupFields({ source }: { source: SourceDefinition }): React.JSX.Element | null {
   const { t } = useTranslation()
@@ -191,15 +199,22 @@ export function SourceRow({ source }: { source: SourceDefinition }): React.JSX.E
   const needsTool = source.setup === 'cli' && probe?.state === 'missing-tool'
   // The tool is installed but still needs a step of its own (for example signing in).
   const needsSetup = source.setup === 'cli' && probe?.state === 'needs-setup'
+  // AutoRAG does not run this source on this operating system at all (KakaoTalk outside macOS).
+  const unsupported = probe?.state === 'unsupported'
   const hasFields = source.setup !== 'cli' || source.id === 'mail'
   // Folder, repo and feed sources can be switched off without losing what was entered.
   const hasConfig =
     (options?.paths?.length ?? 0) + (options?.repos?.length ?? 0) + (options?.feeds?.length ?? 0) > 0
   let badge: React.ReactNode = null
   // A failed check wins over "enabled": the switch only says the source is selected, not that it works.
-  if (needsTool) badge = <Badge tone="warn">{t('sources.state.needsTool', { tool: source.cli })}</Badge>
-  else if (probe?.state === 'error' || probe?.state === 'needs-setup')
-    badge = <Badge tone="warn">{t('sources.state.error')}</Badge>
+  if (unsupported)
+    badge = <Badge tone="muted">{t('sources.state.unsupported', { os: osName(probe?.detail) })}</Badge>
+  else if (needsTool) badge = <Badge tone="warn">{t('sources.state.needsTool', { tool: source.cli })}</Badge>
+  else if (needsSetup) badge = <Badge tone="warn">{t('sources.state.needsSetup')}</Badge>
+  else if (probe?.state === 'error') badge = <Badge tone="warn">{t('sources.state.error')}</Badge>
+  // Not checked yet: say so rather than claim a connection nobody verified.
+  else if (enabled && source.setup === 'cli' && !probe)
+    badge = <Badge tone="muted">{t('sources.state.checking')}</Badge>
   else if (enabled) badge = <Badge tone="good">{t('sources.state.connected')}</Badge>
   else if (probe?.state === 'ready') badge = <Badge tone="muted">{t('sources.state.ready')}</Badge>
 
@@ -232,7 +247,7 @@ export function SourceRow({ source }: { source: SourceDefinition }): React.JSX.E
         {(source.setup === 'cli' || hasConfig) && (
           <Switch
             checked={enabled}
-            disabled={!enabled && needsTool}
+            disabled={!enabled && (needsTool || unsupported)}
             label={t('sources.toggle', { name: t(`sourceNames.${source.id}`) })}
             onChange={(checked) => void save(source.id, { enabled: checked })}
           />

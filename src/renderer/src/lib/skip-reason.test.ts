@@ -21,6 +21,8 @@ describe('classifySkip', () => {
 
   it('keeps other reasons apart', () => {
     expect(classifySkip('not running')).toBe('not-running')
+    expect(classifySkip('needs-setup')).toBe('needs-setup')
+    expect(classifySkip('unsupported-platform')).toBe('unsupported')
     expect(classifySkip('timeout after 30s')).toBe('other')
   })
 })
