@@ -83,12 +83,30 @@ export function AnswerSection(): React.JSX.Element | null {
         )}
       </span>
       {answer.phase === 'error' ? (
-        <div className="flex flex-col gap-1">
-          <p className="m-0 text-fg-muted">{t(`answer.errors.${answer.error ?? 'unknown'}`)}</p>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center gap-3">
+            <p className="m-0 flex-1 text-fg-muted">{t(`answer.errors.${answer.error ?? 'unknown'}`)}</p>
+            {answer.error === 'sign-in-again' && (
+              <Button
+                size="sm"
+                disabled={signingIn}
+                onClick={async () => {
+                  await signIn()
+                  void run()
+                }}
+              >
+                {signingIn ? t('answer.waitingForBrowser') : t('answer.signInAgain')}
+              </Button>
+            )}
+          </div>
+          {/* AutoRAG's own message helps troubleshooting but means nothing to most people. */}
           {answer.detail && (
-            <p data-selectable className="m-0 text-xs break-words text-fg-subtle">
-              {answer.detail}
-            </p>
+            <details className="text-xs text-fg-faint">
+              <summary className="cursor-default hover:text-fg-subtle">{t('search.skip.details')}</summary>
+              <p data-selectable className="m-0 mt-1 break-words">
+                {answer.detail}
+              </p>
+            </details>
           )}
         </div>
       ) : (
