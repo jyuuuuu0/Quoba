@@ -12,6 +12,8 @@ type StoredCredential = { type: 'oauth'; access: string; refresh: string; expire
  */
 export class DazziAuth {
   private abort?: AbortController
+  // Set once Pi's model store holds Dazzi's model list for the current sign-in.
+  private modelsReady = false
 
   constructor(
     private readonly authPath: string,
@@ -66,10 +68,50 @@ export class DazziAuth {
         expires: credentials.expires,
         ...(typeof credentials['email'] === 'string' ? { email: credentials['email'] } : {})
       })
+      this.modelsReady = false
+      // Fetch the model list now, like AutoRAG's own /login, so the first answer can pick a model.
+      await this.syncModels().catch(() => false)
       return this.status()
     } finally {
       if (this.abort === abort) this.abort = undefined
     }
+  }
+
+  /**
+   * Makes sure Pi's model store lists Dazzi's models. AutoRAG resolves the answer model from that
+   * store without going online, and a token alone (which is all a sign-in writes) gives it no model
+   * to use: answers then fail with "No model configured".
+   *
+   * Returns whether a model is available. Throws Dazzi's own error when the list cannot be fetched,
+   * so the caller can tell a network problem from a sign-in that Dazzi no longer accepts.
+   */
+  async syncModels(): Promise<boolean> {
+    if (!this.status().signedIn) return false
+    if (this.modelsReady) return true
+    const { ModelRuntime } = await import('@earendil-works/pi-coding-agent')
+    const {
+      PROVIDER_ID: DAZZI,
+      fetchModels,
+      registerDazziProvider,
+      resolveBaseUrl
+    } = await import('@autorag/librarian')
+    // Same files AutoRAG's model runtime reads, so what is stored here is what it finds.
+    const runtime = await ModelRuntime.create({
+      authPath: this.authPath,
+      modelsPath: join(dirname(this.authPath), 'models.json'),
+      allowModelNetwork: false
+    })
+    await registerDazziProvider(runtime)
+    if (runtime.getModels(DAZZI).length === 0) {
+      // Pi's refresh swallows fetch failures and keeps the empty list, which hides why. Ask Dazzi
+      // directly first: this throws its HTTP error (401 for a revoked sign-in) or the network error.
+      const access = this.read()[PROVIDER_ID]?.access ?? ''
+      const models = await fetchModels({ baseUrl: resolveBaseUrl(process.env), apiKey: access })
+      if (models.length === 0) return false
+      await runtime.refresh({ allowNetwork: true, providers: [DAZZI] })
+    }
+    this.modelsReady = runtime.getModels(DAZZI).length > 0
+    return this.modelsReady
   }
 
   cancel(): void {
@@ -83,6 +125,7 @@ export class DazziAuth {
     const data = this.read()
     delete data[PROVIDER_ID]
     this.save(data)
+    this.modelsReady = false
     return this.status()
   }
 

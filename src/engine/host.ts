@@ -217,6 +217,10 @@ function answerError(error: unknown, signedIn: boolean): AnswerEvent {
   if (!signedIn) return { type: 'error', code: 'signed-out', message }
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network|fetch failed/i.test(message))
     return { type: 'error', code: 'network', message }
+  // Dazzi rejects an expired or revoked sign-in with 401/403.
+  const status = (error as { status?: unknown } | undefined)?.status
+  if (status === 401 || status === 403 || /No model configured/i.test(message))
+    return { type: 'error', code: 'sign-in-again', message }
   if (/model|decision/i.test(message)) return { type: 'error', code: 'model-unavailable', message }
   return { type: 'error', code: 'unknown', message }
 }
@@ -235,7 +239,15 @@ async function answer(params: EngineMethods['answer']['params']): Promise<void> 
   answers.set(params.requestId, abort)
   let signedIn = false
   try {
-    signedIn = (await getAuth()).status().signedIn
+    const auth = await getAuth()
+    signedIn = auth.status().signedIn
+    // A stored sign-in without Dazzi's model list cannot answer: fetch it first, and if Dazzi has
+    // no model for this sign-in (expired or revoked), ask the user to sign in again.
+    // syncModels throws Dazzi's error, which answerError below classifies (network, revoked sign-in).
+    if (signedIn && !(await auth.syncModels())) {
+      send({ type: 'error', code: 'sign-in-again', message: 'Dazzi offers no model for this sign-in' })
+      return
+    }
     const lib = await librarian()
     const config = narrowToSources(
       lib.resolveConfig({ flags: {}, env, cwd: autoragHome }),

@@ -185,8 +185,10 @@
       "signed-out": "Sign in to get AI answers.",
       "model-unavailable": "The AI model isn't available right now. Your search results are below.",
       "network": "Couldn't reach the AI service. Check your connection.",
-      "unknown": "Couldn't write an answer this time. Your search results are below."
-    }
+      "unknown": "Couldn't write an answer this time. Your search results are below.",
+      "sign-in-again": "Your AI answers sign-in has expired or was never finished. Sign in again to get answers — search results are below."
+    },
+    "signInAgain": "Sign in again"
   },
   "context": {
     "label": "Context",
