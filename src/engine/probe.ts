@@ -42,8 +42,11 @@ export function findExecutable(
 function discrawlStores(workspace: string, env: NodeJS.ProcessEnv): string[] {
   const home = env.HOME || env.USERPROFILE || homedir()
   const xdg = env.XDG_DATA_HOME
+  // discrawl's platform data folder on Windows (crawlkit): %LOCALAPPDATA%\discrawl.
+  const local = env.LOCALAPPDATA || join(home, 'AppData', 'Local')
   return [
     ...(xdg && isAbsolute(xdg) ? [join(xdg, 'discrawl', 'discrawl.db')] : []),
+    join(local, 'discrawl', 'discrawl.db'),
     join(home, 'Library', 'Application Support', 'discrawl', 'discrawl.db'),
     join(home, '.local', 'share', 'discrawl', 'discrawl.db'),
     join(home, '.discrawl', 'discrawl.db'),

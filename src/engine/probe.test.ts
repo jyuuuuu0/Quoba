@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getSource } from '@shared/sources'
 import { probeSource, type ProbeContext } from './probe'
@@ -19,6 +20,17 @@ describe('probeSource', () => {
     const probe = probeSource(getSource('notion'), true, base)
     expect(probe.state).toBe('missing-tool')
     expect(probe.detail).toContain('notcrawl')
+  })
+
+  it("finds discrawl's archive in LOCALAPPDATA on Windows", () => {
+    const db = join('C:\\Users\\me\\AppData\\Local', 'discrawl', 'discrawl.db')
+    const context = {
+      ...base,
+      env: { PATH: '', LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' },
+      executable: () => 'C:\\bin\\discrawl.exe',
+      exists: (path: string) => path === db
+    }
+    expect(probeSource(getSource('discord'), true, context).state).toBe('connected')
   })
 
   it('asks for setup when discrawl has no archive yet', () => {
