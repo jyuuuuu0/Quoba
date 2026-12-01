@@ -80,13 +80,21 @@ export class DazziAuth {
   /**
    * Makes sure Pi's model store lists Dazzi's models. AutoRAG resolves the answer model from that
    * store without going online, and a token alone (which is all a sign-in writes) gives it no model
-   * to use: answers then fail with "No model configured". Returns whether a model is available.
+   * to use: answers then fail with "No model configured".
+   *
+   * Returns whether a model is available. Throws Dazzi's own error when the list cannot be fetched,
+   * so the caller can tell a network problem from a sign-in that Dazzi no longer accepts.
    */
   async syncModels(): Promise<boolean> {
     if (!this.status().signedIn) return false
     if (this.modelsReady) return true
     const { ModelRuntime } = await import('@earendil-works/pi-coding-agent')
-    const { PROVIDER_ID: DAZZI, registerDazziProvider } = await import('@autorag/librarian')
+    const {
+      PROVIDER_ID: DAZZI,
+      fetchModels,
+      registerDazziProvider,
+      resolveBaseUrl
+    } = await import('@autorag/librarian')
     // Same files AutoRAG's model runtime reads, so what is stored here is what it finds.
     const runtime = await ModelRuntime.create({
       authPath: this.authPath,
@@ -95,6 +103,11 @@ export class DazziAuth {
     })
     await registerDazziProvider(runtime)
     if (runtime.getModels(DAZZI).length === 0) {
+      // Pi's refresh swallows fetch failures and keeps the empty list, which hides why. Ask Dazzi
+      // directly first: this throws its HTTP error (401 for a revoked sign-in) or the network error.
+      const access = this.read()[PROVIDER_ID]?.access ?? ''
+      const models = await fetchModels({ baseUrl: resolveBaseUrl(process.env), apiKey: access })
+      if (models.length === 0) return false
       await runtime.refresh({ allowNetwork: true, providers: [DAZZI] })
     }
     this.modelsReady = runtime.getModels(DAZZI).length > 0
