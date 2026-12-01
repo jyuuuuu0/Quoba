@@ -26,6 +26,14 @@ describe('probeSource', () => {
     expect(probe.state).toBe('needs-setup')
   })
 
+  it('asks for setup when lazykatok has no archive on macOS', () => {
+    const context = { ...base, platform: 'darwin' as const, executable: () => '/bin/lazykatok' }
+    expect(probeSource(getSource('kakaotalk'), true, context).state).toBe('needs-setup')
+    expect(probeSource(getSource('kakaotalk'), true, { ...context, exists: () => true }).state).toBe(
+      'connected'
+    )
+  })
+
   it('is connected when enabled and runnable, ready otherwise', () => {
     const context = { ...base, executable: () => '/bin/tool', exists: () => true }
     expect(probeSource(getSource('discord'), true, context).state).toBe('connected')

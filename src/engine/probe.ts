@@ -67,5 +67,12 @@ export function probeSource(source: SourceDefinition, enabled: boolean, context:
   if (source.template === 'discord' && !discrawlStores(context.workspace, context.env).some(exists)) {
     return { id: source.id, state: 'needs-setup', detail: 'discrawl has no archive yet: run discrawl sync' }
   }
+  // lazykatok keeps its archive inside AutoRAG's workspace; setup skips KakaoTalk until it exists.
+  if (
+    source.template === 'kakao' &&
+    !exists(join(context.workspace, '.autorag', 'datasources', 'lazykatok'))
+  ) {
+    return { id: source.id, state: 'needs-setup', detail: 'lazykatok has no archive yet: run lazykatok sync' }
+  }
   return { id: source.id, state: enabled ? 'connected' : 'ready' }
 }
