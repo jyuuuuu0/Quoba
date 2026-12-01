@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import type { Settings, SourceSettings } from '@shared/settings'
 import { getSource, SOURCES, type SourceId } from '@shared/sources'
 
@@ -46,10 +47,22 @@ export function buildDatasources(settings: Settings, cli: CliPaths = {}): Record
   return entries
 }
 
-/** Folders AutoRAG indexes directly: local documents plus nothing else. */
-export function buildSearchPaths(settings: Settings): string[] {
+/** Where imported KakaoTalk chats are stored under Quoba's imports folder. */
+export function importedChatRoot(importsDir: string): string {
+  return join(importsDir, 'kakaotalk')
+}
+
+/**
+ * Folders AutoRAG indexes directly: the user's document folders, plus imported KakaoTalk chats
+ * when that source is on and has imports.
+ */
+export function buildSearchPaths(settings: Settings, importsDir?: string): string[] {
   const files = settings.sources.files
-  return files?.enabled ? [...new Set(files.paths ?? [])] : []
+  const paths = files?.enabled ? [...(files.paths ?? [])] : []
+  const kakao = settings.sources.kakaotalk
+  if (importsDir && kakao?.enabled && (kakao.imports?.length ?? 0) > 0)
+    paths.push(importedChatRoot(importsDir))
+  return [...new Set(paths)]
 }
 
 /**
@@ -58,14 +71,19 @@ export function buildSearchPaths(settings: Settings): string[] {
  */
 export function narrowToSources<
   T extends { searchPaths: string[]; datasources?: Readonly<Record<string, unknown>> }
->(config: T, sources: readonly string[], emptyRoot: string): T {
+>(config: T, sources: readonly string[], emptyRoot: string, chatRoot?: string): T {
   if (sources.length === 0) return config
   const datasources = Object.fromEntries(
     Object.entries(config.datasources ?? {}).filter(([id]) => sources.includes(id))
   )
+  // Imported chats live in a folder but belong to their chat source, not to "files".
+  const isChat = (path: string): boolean => chatRoot !== undefined && path === chatRoot
+  const searchPaths = config.searchPaths.filter((path) =>
+    isChat(path) ? sources.includes('kakaotalk') : sources.includes('files')
+  )
   return {
     ...config,
-    searchPaths: sources.includes('files') ? config.searchPaths : [emptyRoot],
+    searchPaths: searchPaths.length > 0 ? searchPaths : [emptyRoot],
     datasources
   }
 }

@@ -4,7 +4,7 @@
  */
 import { existsSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type {
   AnswerEvent,
   EngineStatus,
@@ -16,9 +16,22 @@ import type {
 import type { Settings } from '@shared/settings'
 import { SOURCES } from '@shared/sources'
 import { DazziAuth } from './auth'
-import { buildDatasources, buildSearchPaths, type CliPaths, narrowToSources } from './config'
+import {
+  buildDatasources,
+  buildSearchPaths,
+  type CliPaths,
+  importedChatRoot,
+  narrowToSources
+} from './config'
 import { findCli, findExecutable, probeSource } from './probe'
-import { toCitation, toSearchHit, toSourceId, type RawAnswerResult, type RawResult } from './normalize'
+import {
+  expandImportedChat,
+  toCitation,
+  toSearchHit,
+  toSourceId,
+  type RawAnswerResult,
+  type RawResult
+} from './normalize'
 import { extractDue, isPromise, PROMISE_QUERIES } from './promises'
 import type { EngineEvent, EngineMethod, EngineMethods, EngineRequest, EngineResponse } from './protocol'
 
@@ -28,6 +41,14 @@ type Lite = ReturnType<Librarian['createAutoRAGLite']>
 const port = process.parentPort
 const env: NodeJS.ProcessEnv = { ...process.env }
 const autoragHome = env['AUTORAG_HOME'] ?? join(tmpdir(), 'quoba-autorag')
+/** Imported chat exports, written by the main process next to AutoRAG's home. */
+const importsDir = join(dirname(autoragHome), 'imports')
+
+/** Whether KakaoTalk is on and has imported chats to search. */
+function hasImports(): boolean {
+  const kakao = settings?.sources.kakaotalk
+  return !!kakao?.enabled && (kakao.imports?.length ?? 0) > 0
+}
 const configPath = join(autoragHome, 'config.json')
 
 let librarianPromise: Promise<Librarian> | undefined
@@ -85,7 +106,7 @@ async function configure(next: Settings): Promise<void> {
   // With no folders chosen, point AutoRAG at an empty folder so it indexes chats and mail only.
   const emptyRoot = join(autoragHome, 'empty')
   mkdirSync(emptyRoot, { recursive: true })
-  const chosen = buildSearchPaths(next)
+  const chosen = buildSearchPaths(next, importsDir)
   const searchPaths = chosen.length > 0 ? chosen : [emptyRoot]
   if (!existsSync(configPath)) lib.writeDefaultConfig(configPath, { searchPaths }, { env, cwd: autoragHome })
   // writeDefaultConfig pins the AI provider that was available when the file was created
@@ -151,16 +172,24 @@ async function search(params: EngineMethods['search']['params']): Promise<Search
   const wanted = sources.filter((id) => id !== 'files')
   // Sources left out because their CLI is missing are reported once, with a reason the screen can
   // turn into "install this tool"; anything else not running is reported as such.
-  const left = (sources.length > 0 ? wanted : enabledUnavailable()).filter((id) => unavailable.has(id))
+  // KakaoTalk with imported chats is searched through its imports, so its missing CLI is no news.
+  const imported = new Set(hasImports() ? ['kakaotalk'] : [])
+  const left = (sources.length > 0 ? wanted : enabledUnavailable()).filter(
+    (id) => unavailable.has(id) && !imported.has(id)
+  )
   const skipped: UnsearchedSource[] = [
     ...left.map((source) => ({ source, reason: unavailable.get(source) ?? 'not running' })),
     ...wanted
-      .filter((id) => !known.has(id) && !unavailable.has(id))
+      .filter((id) => !known.has(id) && !unavailable.has(id) && !imported.has(id))
       .map((source) => ({ source, reason: 'not running' }))
   ]
   const selection =
     sources.length > 0
-      ? { datasourceIds: wanted.filter((id) => known.has(id)), local: sources.includes('files') }
+      ? {
+          datasourceIds: wanted.filter((id) => known.has(id)),
+          // Imported chats are local folders too, so a KakaoTalk filter searches locally as well.
+          local: sources.includes('files') || wanted.some((id) => imported.has(id))
+        }
       : undefined
   if (selection && selection.datasourceIds.length === 0 && !selection.local) {
     return { query: params.query, hits: [], unsearched: skipped, stale: false }
@@ -171,7 +200,12 @@ async function search(params: EngineMethods['search']['params']): Promise<Search
     ...(filters.since ? { since: Date.parse(filters.since) } : {}),
     ...(filters.until ? { until: Date.parse(filters.until) } : {})
   })
-  let hits = (results as RawResult[]).map((result) => toSearchHit(result, params.myNames))
+  let hits = (results as RawResult[]).flatMap(
+    (result) =>
+      expandImportedChat(result, params.query, params.myNames) ?? [toSearchHit(result, params.myNames)]
+  )
+  // Local results mix document folders and imported chats: keep only the sources asked for.
+  if (sources.length > 0) hits = hits.filter((hit) => sources.includes(hit.sourceId))
   if (filters.saidByMe) hits = hits.filter((hit) => hit.isMe)
   return {
     query: params.query,
@@ -192,21 +226,24 @@ async function promises({ myNames }: { myNames: string[] }): Promise<Omit<Promis
   for (const query of PROMISE_QUERIES) {
     const { results } = await runtime.searchSelected(query, undefined, { topK: 60 })
     for (const result of results as RawResult[]) {
-      const hit = toSearchHit(result, myNames)
-      if (!hit.isMe || seen.has(hit.id)) continue
-      seen.add(hit.id)
-      // A chat chunk can hold several lines and several promises; keep each one separately.
-      // The line number keeps ids stable, so each promise is completed or dismissed on its own.
-      hit.text.split(/\n+/).forEach((line, index) => {
-        if (!isPromise(line)) return
-        const due = extractDue(line, hit.time ? new Date(hit.time) : new Date())
-        const id = `${hit.id}#${index}`
-        found.set(id, {
-          id,
-          hit: { ...hit, text: line.trim() },
-          ...(due ? { due: due.toISOString() } : {})
+      // An imported chat chunk holds many people's messages: judge each message on its own.
+      const candidates = expandImportedChat(result, '', myNames) ?? [toSearchHit(result, myNames)]
+      for (const hit of candidates) {
+        if (!hit.isMe || seen.has(hit.id)) continue
+        seen.add(hit.id)
+        // A chat chunk can hold several lines and several promises; keep each one separately.
+        // The line number keeps ids stable, so each promise is completed or dismissed on its own.
+        hit.text.split(/\n+/).forEach((line, index) => {
+          if (!isPromise(line)) return
+          const due = extractDue(line, hit.time ? new Date(hit.time) : new Date())
+          const id = `${hit.id}#${index}`
+          found.set(id, {
+            id,
+            hit: { ...hit, text: line.trim() },
+            ...(due ? { due: due.toISOString() } : {})
+          })
         })
-      })
+      }
     }
   }
   return [...found.values()]
@@ -252,7 +289,8 @@ async function answer(params: EngineMethods['answer']['params']): Promise<void> 
     const config = narrowToSources(
       lib.resolveConfig({ flags: {}, env, cwd: autoragHome }),
       filters.sources ?? [],
-      join(autoragHome, 'empty')
+      join(autoragHome, 'empty'),
+      importedChatRoot(importsDir)
     )
     const resolved = await lib.resolveAgentModel(config, { env, cwd: autoragHome })
     const agent = new lib.AutoRAGAgent({

@@ -8,7 +8,7 @@ import type {
   SearchResponse,
   SourceProbe
 } from './engine'
-import type { Settings, SettingsPatch } from './settings'
+import type { ChatImport, Settings, SettingsPatch } from './settings'
 
 /** Result of connecting GitHub: the account and the repositories it can read, or why it failed. */
 export type GithubConnection =
@@ -19,6 +19,13 @@ export type GithubConnection =
   /** GitHub's rate limit: the token is fine, try again later. */
   | { status: 'rate-limited' }
   | { status: 'network' }
+
+/** What an import did: the chats now stored, and the files that held no messages. */
+export interface ChatImportResult {
+  imported: ChatImport[]
+  failed: string[]
+  canceled: boolean
+}
 
 /** Everything the window can ask the main process for. */
 export interface QuobaInvoke {
@@ -33,6 +40,9 @@ export interface QuobaInvoke {
   'promises:setStatus': { params: { id: string; status: PromiseStatus }; result: void }
   'sources:probe': { params: void; result: SourceProbe[] }
   'sources:pickFolder': { params: void; result: string | null }
+  /** Opens a file picker for KakaoTalk export (.txt) files and imports the chosen ones. */
+  'imports:kakaotalk': { params: void; result: ChatImportResult }
+  'imports:remove': { params: { source: 'kakaotalk'; folder: string }; result: void }
   'sources:setToken': { params: { sourceId: 'github'; token: string | null }; result: void }
   /** Connects with the given token, else the saved one, else the GitHub CLI's login. */
   'github:connect': { params: { token?: string }; result: GithubConnection }

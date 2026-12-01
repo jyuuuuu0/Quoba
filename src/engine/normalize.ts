@@ -1,3 +1,4 @@
+import { IMPORTED_CHAT_PATH, parseStoredMessages, roomFromFolder } from '@shared/chat-import'
 import type { AnswerCitation, SearchHit } from '@shared/engine'
 import { isSourceId, SOURCES, type SourceId } from '@shared/sources'
 
@@ -112,6 +113,43 @@ export function isMyName(author: string | undefined, myNames: readonly string[])
   const candidates = [author, display, email].filter((part): part is string => !!part && part.trim() !== '')
   const normalized = candidates.map(normalizeName)
   return myNames.some((name) => name.trim() !== '' && normalized.includes(normalizeName(name)))
+}
+
+/**
+ * Turns a search result from an imported chat file into one hit per message, so imported
+ * KakaoTalk chats show who said what and when, like a connected chat app. Messages that contain
+ * a query word come first; when none does (a semantic match), the chunk's messages are kept.
+ */
+export function expandImportedChat(
+  result: RawResult,
+  query: string,
+  myNames: readonly string[]
+): SearchHit[] | undefined {
+  const path = IMPORTED_CHAT_PATH.exec(result.source)
+  if (!path) return undefined
+  const [, sourceId, room] = path
+  const messages = parseStoredMessages(result.content)
+  if (messages.length === 0) return undefined
+  const words = query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => word.length >= 2)
+  // No query (promise scanning) keeps every message.
+  const matching =
+    words.length === 0
+      ? messages
+      : messages.filter((message) => words.some((word) => message.text.toLowerCase().includes(word)))
+  return (matching.length > 0 ? matching : messages.slice(0, 3)).map((message, index) => ({
+    id: `${result.id}#${message.time}#${index}`,
+    sourceId: sourceId as SourceId,
+    place: roomFromFolder(room!),
+    author: message.author,
+    isMe: isMyName(message.author, myNames),
+    time: new Date(message.time).toISOString(),
+    text: message.text,
+    location: result.source,
+    score: result.score
+  }))
 }
 
 export function toSearchHit(result: RawResult, myNames: readonly string[]): SearchHit {

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { isMyName, resolveSourceId, toCitation, toSearchHit, toSourceId } from './normalize'
+import {
+  expandImportedChat,
+  isMyName,
+  resolveSourceId,
+  toCitation,
+  toSearchHit,
+  toSourceId
+} from './normalize'
 
 describe('resolveSourceId', () => {
   it('uses the datasource alias when it is a Quoba source', () => {
@@ -126,5 +133,43 @@ describe('toSourceId', () => {
     expect(toSourceId('mailcrawl')).toBe('mail')
     expect(toSourceId('minsync')).toBe('files')
     expect(toSourceId('something-new')).toBe('something-new')
+  })
+})
+
+describe('expandImportedChat', () => {
+  const result = {
+    id: 'chunk-1',
+    source: '/data/imports/kakaotalk/팀플/2026-11-20.md',
+    score: 1,
+    metadata: {},
+    content: [
+      '# 팀플 · 2026-11-20',
+      '',
+      '[2026-11-20T15:12] 동키: 발표 자료 제가 만들게요',
+      '[2026-11-20T15:13] 민지: 좋아',
+      '  장소는 도서관!'
+    ].join('\n')
+  }
+
+  it('returns one hit per matching message with author, room and time', () => {
+    const hits = expandImportedChat(result, '도서관', ['동키'])
+    expect(hits).toHaveLength(1)
+    expect(hits?.[0]).toMatchObject({
+      sourceId: 'kakaotalk',
+      place: '팀플',
+      author: '민지',
+      isMe: false,
+      text: '좋아\n장소는 도서관!',
+      time: new Date('2026-11-20T15:13').toISOString()
+    })
+  })
+
+  it('marks my messages and keeps every message without a query', () => {
+    const hits = expandImportedChat(result, '', ['동키'])
+    expect(hits?.map((hit) => hit.isMe)).toEqual([true, false])
+  })
+
+  it('leaves other files alone', () => {
+    expect(expandImportedChat({ ...result, source: '/docs/notes.md' }, '도서관', [])).toBeUndefined()
   })
 })
