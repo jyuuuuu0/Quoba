@@ -145,7 +145,8 @@ export function registerIpc({
         broadcast('settings:changed', next)
       }
     }
-    await engine.request('probeSources', {})
+    // Post-processing only: a failed re-check must not hide imports that already succeeded.
+    await engine.request('probeSources', {}).catch(() => undefined)
     void engine.request('refresh', {}).catch(() => undefined)
   }
   // One connect at a time: a second click while downloading must not start a parallel install.
