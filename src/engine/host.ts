@@ -218,6 +218,7 @@ function answerError(error: unknown, signedIn: boolean): AnswerEvent {
   if (!signedIn) return { type: 'error', code: 'signed-out', message }
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network|fetch failed/i.test(message))
     return { type: 'error', code: 'network', message }
+  if (/No model configured/i.test(message)) return { type: 'error', code: 'sign-in-again', message }
   if (/model|decision/i.test(message)) return { type: 'error', code: 'model-unavailable', message }
   return { type: 'error', code: 'unknown', message }
 }
@@ -236,7 +237,14 @@ async function answer(params: EngineMethods['answer']['params']): Promise<void> 
   answers.set(params.requestId, abort)
   let signedIn = false
   try {
-    signedIn = (await getAuth()).status().signedIn
+    const auth = await getAuth()
+    signedIn = auth.status().signedIn
+    // A stored sign-in without Dazzi's model list cannot answer: fetch it first, and if Dazzi has
+    // no model for this sign-in (expired or revoked), ask the user to sign in again.
+    if (signedIn && !(await auth.syncModels().catch(() => false))) {
+      send({ type: 'error', code: 'sign-in-again', message: 'No Dazzi model is available for this sign-in' })
+      return
+    }
     const lib = await librarian()
     const config = narrowToSources(
       lib.resolveConfig({ flags: {}, env, cwd: autoragHome }),

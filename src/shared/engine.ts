@@ -66,7 +66,8 @@ export type AnswerEvent =
   | { type: 'complete'; answer: string; citations: AnswerCitation[] }
   | { type: 'error'; code: AnswerErrorCode; message: string }
 
-export type AnswerErrorCode = 'signed-out' | 'model-unavailable' | 'network' | 'unknown'
+/** `sign-in-again`: a sign-in is stored but Dazzi offers it no model (expired, revoked, or never finished). */
+export type AnswerErrorCode = 'signed-out' | 'sign-in-again' | 'model-unavailable' | 'network' | 'unknown'
 
 export interface IndexProgress {
   phase: string
