@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { app, shell, utilityProcess, type UtilityProcess } from 'electron'
 import type { AnswerEvent, EngineStatus } from '@shared/engine'
 import type { EngineEvent, EngineMessage, EngineMethod, EngineMethods } from '../engine/protocol'
+import { toolsPath } from './tools'
 
 interface Pending {
   child: UtilityProcess
@@ -28,8 +29,11 @@ export class EngineClient {
     const child = utilityProcess.fork(join(import.meta.dirname, 'engine.js'), [], {
       serviceName: 'Quoba Engine',
       env: {
-        ...process.env,
+        // Windows spells it `Path`: drop every spelling so only the one below is passed on.
+        ...Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH')),
         ...extraEnv,
+        // Tools Quoba installed (discrawl) come first, so AutoRAG finds them without setup.
+        PATH: toolsPath(),
         AUTORAG_HOME: join(app.getPath('userData'), 'autorag')
       }
     })
