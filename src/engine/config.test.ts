@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { defaultSettings } from '@shared/settings'
 import { buildDatasources, buildSearchPaths, narrowToSources } from './config'
@@ -75,7 +76,10 @@ describe('imported chats', () => {
   }
 
   it('adds the imported chat folder only when KakaoTalk is on and has imports', () => {
-    expect(buildSearchPaths(withImports, '/data/imports')).toEqual(['/docs', '/data/imports/kakaotalk'])
+    expect(buildSearchPaths(withImports, '/data/imports')).toEqual([
+      '/docs',
+      join('/data/imports', 'kakaotalk')
+    ])
     const off = { ...withImports, sources: { ...withImports.sources, kakaotalk: { enabled: false } } }
     expect(buildSearchPaths(off, '/data/imports')).toEqual(['/docs'])
   })
