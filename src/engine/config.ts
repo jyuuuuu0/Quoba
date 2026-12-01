@@ -4,10 +4,17 @@ import { getSource, SOURCES, type SourceId } from '@shared/sources'
 
 type DatasourceEntry = { type: string; description?: string; connector?: Record<string, unknown> }
 
-function connectorFor(id: SourceId, options: SourceSettings): Record<string, unknown> | undefined {
+/** CLI paths that replace a source's default command (an npm package's script on Windows). */
+export type CliPaths = Partial<Record<SourceId, string>>
+
+function connectorFor(
+  id: SourceId,
+  options: SourceSettings,
+  cli: CliPaths
+): Record<string, unknown> | undefined {
   switch (id) {
     case 'mail':
-      return { account: options.account ?? 'default', mailbox: 'INBOX', binaryPath: 'mailcrawl' }
+      return { account: options.account ?? 'default', mailbox: 'INBOX', binaryPath: cli.mail ?? 'mailcrawl' }
     case 'obsidian':
       return options.paths?.[0] ? { vaultPath: options.paths[0] } : undefined
     case 'github':
@@ -23,13 +30,13 @@ function connectorFor(id: SourceId, options: SourceSettings): Record<string, unk
 }
 
 /** AutoRAG `datasources` entries for every enabled, fully configured source. */
-export function buildDatasources(settings: Settings): Record<string, DatasourceEntry> {
+export function buildDatasources(settings: Settings, cli: CliPaths = {}): Record<string, DatasourceEntry> {
   const entries: Record<string, DatasourceEntry> = {}
   for (const source of SOURCES) {
     if (source.id === 'files') continue
     const options = settings.sources[source.id]
     if (!options?.enabled) continue
-    const connector = connectorFor(source.id, options)
+    const connector = connectorFor(source.id, options, cli)
     if (connector === undefined) continue
     entries[source.id] = {
       type: getSource(source.id).template,
