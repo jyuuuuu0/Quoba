@@ -132,12 +132,12 @@ export function registerIpc({
   handle('sources:probe', () => engine.request('probeSources', {}))
   // KakaoTalk export imports live next to AutoRAG's home, where the engine adds them to its folders.
   const importsDir = join(app.getPath('userData'), 'imports')
-  const saveImports = (update: (current: ChatImport[]) => ChatImport[]): void => {
+  const saveImports = (update: (current: ChatImport[]) => ChatImport[], turnOn: boolean): void => {
     const previous = store.get()
     const current = previous.sources.kakaotalk ?? { enabled: false }
     const imports = update(current.imports ?? [])
-    // Importing turns the source on; removing the last import leaves the switch as it was.
-    const enabled = imports.length > (current.imports?.length ?? 0) ? true : current.enabled
+    // Importing (even a room again) turns the source on; removing leaves the switch as it was.
+    const enabled = turnOn || current.enabled
     const next = store.update({ sources: { kakaotalk: { ...current, enabled, imports } } })
     onSettingsChanged(previous)
     broadcast('settings:changed', next)
@@ -150,10 +150,13 @@ export function registerIpc({
     if (picked.canceled || picked.filePaths.length === 0) return { imported: [], failed: [], canceled: true }
     const result = importKakaoFiles(picked.filePaths, importsDir)
     if (result.imported.length > 0) {
-      saveImports((current) => [
-        ...current.filter((item) => !result.imported.some((added) => added.folder === item.folder)),
-        ...result.imported
-      ])
+      saveImports(
+        (current) => [
+          ...current.filter((item) => !result.imported.some((added) => added.folder === item.folder)),
+          ...result.imported
+        ],
+        true
+      )
       void engine.request('refresh', {}).catch(() => undefined)
     }
     return { ...result, canceled: false }
@@ -163,7 +166,7 @@ export function registerIpc({
       .object({ source: z.literal('kakaotalk'), folder: z.string().min(1).max(200) })
       .parse(params)
     removeImport(importsDir, 'kakaotalk', folder)
-    saveImports((current) => current.filter((item) => item.folder !== folder))
+    saveImports((current) => current.filter((item) => item.folder !== folder), false)
     void engine.request('refresh', {}).catch(() => undefined)
   })
   handle('sources:pickFolder', async () => {
