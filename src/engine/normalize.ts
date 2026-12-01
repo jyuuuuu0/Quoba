@@ -1,4 +1,4 @@
-import { IMPORTED_CHAT_PATH, parseStoredMessages } from '@shared/chat-import'
+import { IMPORTED_CHAT_PATH, parseStoredMessages, roomFromFolder } from '@shared/chat-import'
 import type { AnswerCitation, SearchHit } from '@shared/engine'
 import { isSourceId, SOURCES, type SourceId } from '@shared/sources'
 
@@ -142,7 +142,7 @@ export function expandImportedChat(
   return (matching.length > 0 ? matching : messages.slice(0, 3)).map((message, index) => ({
     id: `${result.id}#${message.time}#${index}`,
     sourceId: sourceId as SourceId,
-    place: room,
+    place: roomFromFolder(room!),
     author: message.author,
     isMe: isMyName(message.author, myNames),
     time: new Date(message.time).toISOString(),

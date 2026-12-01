@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { formatMessage, parseKakaoExport, parseStoredMessages, roomFolder } from './chat-import'
+import {
+  formatMessage,
+  parseKakaoExport,
+  parseStoredMessages,
+  roomFolder,
+  roomFromFolder
+} from './chat-import'
 
 describe('parseKakaoExport', () => {
   it('reads a PC export with day separators and multi-line messages', () => {
@@ -54,7 +60,7 @@ describe('stored messages', () => {
     ]
     const stored = messages.map(formatMessage).join('\n')
     expect(parseStoredMessages(stored)).toEqual([
-      { author: '민지： 팀장', time: '2026-11-20T15:13', text: '좋아\n장소는 도서관!' },
+      { author: '민지: 팀장', time: '2026-11-20T15:13', text: '좋아\n장소는 도서관!' },
       { author: '동키', time: '2026-11-20T15:14', text: '시간: 3시' }
     ])
   })
@@ -62,7 +68,20 @@ describe('stored messages', () => {
 
 describe('roomFolder', () => {
   it('keeps Korean and drops characters Windows rejects', () => {
-    expect(roomFolder('팀플: 발표/준비?')).toBe('팀플 발표준비')
-    expect(roomFolder('  ')).toBe('chat')
+    expect(roomFromFolder(roomFolder('팀플: 발표/준비?'))).toBe('팀플 발표준비')
+    expect(roomFromFolder(roomFolder('  '))).toBe('chat')
+  })
+
+  it('keeps rooms apart that clean up to the same name, and the same room in one folder', () => {
+    expect(roomFolder('팀/회의')).not.toBe(roomFolder('팀회의'))
+    expect(roomFolder('팀회의')).toBe(roomFolder('팀회의'))
+    expect(roomFolder('팀회의')).toMatch(/^팀회의~[0-9a-f]{8}$/)
+  })
+})
+
+describe('room titles and names', () => {
+  it('reads an English title line', () => {
+    const chat = parseKakaoExport('KakaoTalk Chats with Alice\nDate Saved : 2024-01-05 15:00\n', 'file')
+    expect(chat.room).toBe('Alice')
   })
 })

@@ -58,7 +58,7 @@ const ANDROID_LINE =
 // iOS: "2024. 1. 5. 오후 3:12, 동키 : 메시지"
 const IOS_LINE = /^(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(오전|오후)\s*(\d{1,2}:\d{2}),\s*(.+?)\s:\s?(.*)$/
 const ROOM_LINE =
-  /^(.+?)\s*(?:님과 카카오톡 대화|와의 카카오톡 대화|과의 카카오톡 대화|KakaoTalk Chats with (.+))$/
+  /^(?:KakaoTalk Chats with (.+)|(.+?)\s*(?:님과 카카오톡 대화|와의 카카오톡 대화|과의 카카오톡 대화))$/
 
 /**
  * Parses a KakaoTalk chat export from the PC app (Korean or English) or the Android and iOS apps.
@@ -78,7 +78,7 @@ export function parseKakaoExport(content: string, fallbackRoom: string): ParsedC
     if (index < 3) {
       const title = ROOM_LINE.exec(line.trim())
       if (title) {
-        room = (title[2] ?? title[1] ?? room).trim()
+        room = (title[1] ?? title[2] ?? room).trim()
         return
       }
     }
@@ -134,7 +134,8 @@ export function parseStoredMessages(text: string): ImportedMessage[] {
   for (const line of text.split(/\r?\n/)) {
     const match = STORED_LINE.exec(line)
     if (match) {
-      messages.push({ time: match[1]!, author: match[2]!, text: match[3]! })
+      // formatMessage swaps ":" in names for "：" so it cannot be read as the separator.
+      messages.push({ time: match[1]!, author: match[2]!.replace(/：/g, ':'), text: match[3]! })
       continue
     }
     const last = messages.at(-1)
@@ -153,6 +154,24 @@ export function roomFolder(room: string): string {
     .join('')
     .replace(/\s+/g, ' ')
     .trim()
+    .slice(0, 80)
     .replace(/[. ]+$/, '')
-  return name.slice(0, 80) || 'chat'
+  // Names that differ only in removed characters or past 80 characters ("팀/회의", "팀회의") get
+  // their own folder; the same room always maps to the same one, so importing it again replaces it.
+  return `${name || 'chat'}~${fnv1a(room)}`
+}
+
+/** The room name shown for a folder made by `roomFolder`. */
+export function roomFromFolder(folder: string): string {
+  return folder.replace(/~[0-9a-f]{8}$/, '')
+}
+
+/** 32-bit FNV-1a as 8 hex digits: a stable, dependency-free id (not for security). */
+function fnv1a(text: string): string {
+  let hash = 0x811c9dc5
+  for (const char of text) {
+    hash ^= char.codePointAt(0)!
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash.toString(16).padStart(8, '0')
 }
