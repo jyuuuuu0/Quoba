@@ -16,8 +16,14 @@ import type {
 import type { Settings } from '@shared/settings'
 import { SOURCES } from '@shared/sources'
 import { DazziAuth } from './auth'
-import { buildDatasources, buildSearchPaths, importedChatRoot, narrowToSources } from './config'
-import { probeSource } from './probe'
+import {
+  buildDatasources,
+  buildSearchPaths,
+  type CliPaths,
+  importedChatRoot,
+  narrowToSources
+} from './config'
+import { findCli, findExecutable, probeSource } from './probe'
 import {
   expandImportedChat,
   toCitation,
@@ -107,7 +113,7 @@ async function configure(next: Settings): Promise<void> {
   // (OpenRouter before sign-in). Drop those pins so AutoRAG picks Dazzi once the user signs in.
   const { jev: _jev, queryDecomposition: _queryDecomposition, ...raw } = lib.readRawConfigObject(configPath)
   const datasources = Object.fromEntries(
-    Object.entries(buildDatasources(next)).filter(([id]) => !unavailable.has(id))
+    Object.entries(buildDatasources(next, cliPaths())).filter(([id]) => !unavailable.has(id))
   )
   lib.writeConfigObject(configPath, { ...raw, searchPaths, datasources })
   lite = lib.createAutoRAGLite({ env, cwd: autoragHome })
@@ -321,6 +327,26 @@ const SKIP_REASON: Partial<Record<SourceProbe['state'], string>> = {
   'missing-tool': 'binary-missing',
   'needs-setup': 'needs-setup',
   unsupported: 'unsupported-platform'
+}
+
+/**
+ * On Windows, npm-installed CLIs (mailcrawl) are JS scripts that AutoRAG starts with
+ * `process.execPath`. Here that is Electron, which would open a window instead of running the
+ * script, and the script's native modules are built for the Node that installed it. So point
+ * `process.execPath` at that Node and pass the scripts as the sources' binary paths.
+ */
+function cliPaths(): CliPaths {
+  if (process.platform !== 'win32') return {}
+  const node = findExecutable('node', env, 'win32')
+  if (!node) return {}
+  const paths: CliPaths = {}
+  for (const source of SOURCES) {
+    if (!source.cli || !source.cliPackage) continue
+    const path = findCli(source.cli, source.cliPackage, env, 'win32')
+    if (path && !path.toLowerCase().endsWith('.exe')) paths[source.id] = path
+  }
+  if (Object.keys(paths).length > 0) process.execPath = node
+  return paths
 }
 
 /**

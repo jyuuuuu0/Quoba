@@ -9,6 +9,7 @@ import { SOURCE_IDS } from '@shared/sources'
 import { importKakaoFiles, removeImport } from './chat-import'
 import type { EngineClient } from './engine'
 import { describeAccount, ghCliToken } from './github'
+import { DISCRAWL, installedTool, installTool, runTool } from './tools'
 import type { PromiseStore } from './promise-store'
 import type { Secrets } from './secrets'
 import type { SettingsStore } from './settings-store'
@@ -130,6 +131,30 @@ export function registerIpc({
   })
 
   handle('sources:probe', () => engine.request('probeSources', {}))
+  // One connect at a time: a second click while downloading must not start a parallel install.
+  let connecting: Promise<{ installed: boolean }> | undefined
+  handle('tools:connect', (params) => {
+    z.object({ source: z.literal('discord') }).parse(params)
+    connecting ??= (async () => {
+      const installed = !installedTool(DISCRAWL)
+      if (installed) await installTool(DISCRAWL)
+      // Reads Discord Desktop's local cache: no bot token, nothing sent anywhere.
+      await runTool(DISCRAWL, ['wiretap'], 10 * 60_000)
+      const previous = store.get()
+      const discord = previous.sources.discord ?? { enabled: false }
+      if (!discord.enabled) {
+        const next = store.update({ sources: { discord: { ...discord, enabled: true } } })
+        onSettingsChanged(previous)
+        broadcast('settings:changed', next)
+      }
+      await engine.request('probeSources', {})
+      void engine.request('refresh', {}).catch(() => undefined)
+      return { installed }
+    })().finally(() => {
+      connecting = undefined
+    })
+    return connecting
+  })
   // KakaoTalk export imports live next to AutoRAG's home, where the engine adds them to its folders.
   const importsDir = join(app.getPath('userData'), 'imports')
   const saveImports = (update: (current: ChatImport[]) => ChatImport[], turnOn: boolean): void => {
