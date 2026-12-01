@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { z } from 'zod'
+import { AUTO_SOURCES, autoSourcesFor, type AutoConnectResult, type AutoSourceId } from '@shared/auto-connect'
 import { LANGUAGES } from '@shared/i18n'
 import type { InvokeChannel, QuobaEvents, QuobaInvoke } from '@shared/ipc'
 import { SHORTCUT_ACTIONS, type ChatImport } from '@shared/settings'
@@ -9,7 +10,7 @@ import { SOURCE_IDS } from '@shared/sources'
 import { importKakaoFiles, removeImport } from './chat-import'
 import type { EngineClient } from './engine'
 import { describeAccount, ghCliToken } from './github'
-import { DISCRAWL, installedTool, installTool, runTool } from './tools'
+import { connectSource, failureReason } from './auto-connect'
 import type { PromiseStore } from './promise-store'
 import type { Secrets } from './secrets'
 import type { SettingsStore } from './settings-store'
@@ -131,30 +132,56 @@ export function registerIpc({
   })
 
   handle('sources:probe', () => engine.request('probeSources', {}))
-  // One connect at a time: a second click while downloading must not start a parallel install.
-  let connecting: Promise<{ installed: boolean }> | undefined
-  handle('tools:connect', (params) => {
-    z.object({ source: z.literal('discord') }).parse(params)
-    connecting ??= (async () => {
-      const installed = !installedTool(DISCRAWL)
-      if (installed) await installTool(DISCRAWL)
-      // Reads Discord Desktop's local cache: no bot token, nothing sent anywhere.
-      await runTool(DISCRAWL, ['wiretap'], 10 * 60_000)
+  // Turns sources on after a successful import, then re-checks them and re-indexes once.
+  const afterConnect = async (sources: readonly AutoSourceId[]): Promise<void> => {
+    if (sources.length > 0) {
       const previous = store.get()
-      const discord = previous.sources.discord ?? { enabled: false }
-      if (!discord.enabled) {
-        const next = store.update({ sources: { discord: { ...discord, enabled: true } } })
+      const off = sources.filter((id) => !previous.sources[id]?.enabled)
+      if (off.length > 0) {
+        const next = store.update({
+          sources: Object.fromEntries(off.map((id) => [id, { ...previous.sources[id], enabled: true }]))
+        })
         onSettingsChanged(previous)
         broadcast('settings:changed', next)
       }
-      await engine.request('probeSources', {})
-      void engine.request('refresh', {}).catch(() => undefined)
-      return { installed }
-    })().finally(() => {
+    }
+    await engine.request('probeSources', {})
+    void engine.request('refresh', {}).catch(() => undefined)
+  }
+  // One connect at a time: a second click while downloading must not start a parallel install.
+  let connecting: Promise<unknown> | undefined
+  const exclusive = <T>(run: () => Promise<T>): Promise<T> => {
+    if (connecting) return Promise.reject(new Error('Already connecting'))
+    const task = run().finally(() => {
       connecting = undefined
     })
-    return connecting
+    connecting = task
+    return task
+  }
+  handle('tools:connect', (params) => {
+    const { source } = z.object({ source: z.enum(AUTO_SOURCES) }).parse(params)
+    return exclusive(async () => {
+      const result = await connectSource(source)
+      await afterConnect([source])
+      return result
+    })
   })
+  handle('tools:connectAll', () =>
+    exclusive(async () => {
+      const results: AutoConnectResult[] = []
+      // One after another: each download and import is heavy, and order keeps the results readable.
+      for (const source of autoSourcesFor(process.platform)) {
+        try {
+          await connectSource(source)
+          results.push({ source, ok: true })
+        } catch (error) {
+          results.push({ source, ok: false, error: failureReason(error) })
+        }
+      }
+      await afterConnect(results.filter((result) => result.ok).map((result) => result.source))
+      return results
+    })
+  )
   // KakaoTalk export imports live next to AutoRAG's home, where the engine adds them to its folders.
   const importsDir = join(app.getPath('userData'), 'imports')
   const saveImports = (update: (current: ChatImport[]) => ChatImport[], turnOn: boolean): void => {

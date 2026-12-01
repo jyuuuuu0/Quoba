@@ -1,3 +1,4 @@
+import type { AutoConnectResult, AutoSourceId } from './auto-connect'
 import type {
   AnswerEvent,
   AuthStatus,
@@ -43,7 +44,9 @@ export interface QuobaInvoke {
    * Installs a source's companion CLI if needed (Quoba-managed tools only: discrawl) and runs its
    * first import, then re-checks sources and re-indexes.
    */
-  'tools:connect': { params: { source: 'discord' }; result: { installed: boolean } }
+  'tools:connect': { params: { source: AutoSourceId }; result: { installed: boolean } }
+  /** Connects every source this OS supports automatically; failures are reported, not thrown. */
+  'tools:connectAll': { params: void; result: AutoConnectResult[] }
   'sources:pickFolder': { params: void; result: string | null }
   /** Opens a file picker for KakaoTalk export (.txt) files and imports the chosen ones. */
   'imports:kakaotalk': { params: void; result: ChatImportResult }
