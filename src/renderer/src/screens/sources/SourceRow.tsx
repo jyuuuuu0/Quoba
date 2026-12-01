@@ -246,8 +246,9 @@ export function SourceRow({ source }: { source: SourceDefinition }): React.JSX.E
         )}
         {(source.setup === 'cli' || hasConfig) && (
           <Switch
-            checked={enabled}
-            disabled={!enabled && (needsTool || unsupported)}
+            // An unsupported source is shown off and locked; the saved choice is kept as it is.
+            checked={enabled && !unsupported}
+            disabled={unsupported || (!enabled && needsTool)}
             label={t('sources.toggle', { name: t(`sourceNames.${source.id}`) })}
             onChange={(checked) => void save(source.id, { enabled: checked })}
           />
