@@ -24,8 +24,11 @@ export interface ToolRelease {
   name: string
   version: string
   repo: string
-  /** The release's checksum file, which also lists every archive name. */
-  checksums: 'checksums.txt' | 'sha256sums.txt'
+  /**
+   * The release's checksum file, which also lists every archive name. Several names are tried in
+   * order when a project's releases have used more than one.
+   */
+  checksums: readonly string[]
   /** Operating systems the project publishes builds for. */
   platforms: readonly NodeJS.Platform[]
 }
@@ -36,7 +39,7 @@ export const DISCRAWL: ToolRelease = {
   name: 'discrawl',
   version: '0.21.0',
   repo: 'openclaw/discrawl',
-  checksums: 'checksums.txt',
+  checksums: ['checksums.txt'],
   platforms: EVERY_OS
 }
 
@@ -44,7 +47,7 @@ export const TELECRAWL: ToolRelease = {
   name: 'telecrawl',
   version: '0.6.0',
   repo: 'openclaw/telecrawl',
-  checksums: 'checksums.txt',
+  checksums: ['checksums.txt'],
   platforms: EVERY_OS
 }
 
@@ -53,7 +56,8 @@ export const SLACRAWL: ToolRelease = {
   name: 'slacrawl',
   version: '0.12.0',
   repo: 'openclaw/slacrawl',
-  checksums: 'sha256sums.txt',
+  // Its package workflows publish SHA256SUMS; its GoReleaser config names sha256sums.txt.
+  checksums: ['SHA256SUMS', 'sha256sums.txt'],
   platforms: ['darwin', 'linux']
 }
 
@@ -61,7 +65,7 @@ export const NOTCRAWL: ToolRelease = {
   name: 'notcrawl',
   version: '0.6.13',
   repo: 'openclaw/notcrawl',
-  checksums: 'sha256sums.txt',
+  checksums: ['sha256sums.txt'],
   platforms: ['darwin', 'linux']
 }
 
@@ -82,6 +86,19 @@ function releaseTarget(): { os: string; arch: string } {
   const arch = { x64: 'amd64', arm64: 'arm64' }[process.arch as string]
   if (!os || !arch) throw new Error(`No release for ${process.platform}/${process.arch}`)
   return { os, arch }
+}
+
+/** The first checksum file the release has, trying each name in order. */
+async function downloadChecksums(base: string, names: readonly string[]): Promise<Buffer> {
+  let failure: unknown
+  for (const name of names) {
+    try {
+      return await download(`${base}/${name}`)
+    } catch (error) {
+      failure = error
+    }
+  }
+  throw failure ?? new Error('No checksum file configured')
 }
 
 async function download(url: string): Promise<Buffer> {
@@ -135,7 +152,7 @@ export async function installTool(tool: ToolRelease): Promise<string> {
   }
   const { os, arch } = releaseTarget()
   const base = `https://github.com/${tool.repo}/releases/download/v${tool.version}`
-  const picked = pickArchive((await download(`${base}/${tool.checksums}`)).toString('utf8'), tool, os, arch)
+  const picked = pickArchive((await downloadChecksums(base, tool.checksums)).toString('utf8'), tool, os, arch)
   if (!picked) throw new Error(`${tool.name} ${tool.version} has no release for ${os}/${arch}`)
   const { archive } = picked
   const bytes = await download(`${base}/${archive}`)
