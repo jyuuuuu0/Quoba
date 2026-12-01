@@ -82,7 +82,7 @@ function SearchNotes(): React.JSX.Element | null {
           {skipped.map((item) => (
             <li key={item.source} className="flex flex-wrap items-center gap-x-2">
               <span>{t(`search.skip.${item.kind}`, { source: item.name, tool: item.tool })}</span>
-              {item.kind === 'missing-tool' && (
+              {(item.kind === 'missing-tool' || item.kind === 'needs-setup') && (
                 <button
                   type="button"
                   onClick={() => go('sources')}

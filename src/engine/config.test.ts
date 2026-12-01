@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultSettings } from '@shared/settings'
-import { buildDatasources, buildProbeDatasources, buildSearchPaths, narrowToSources } from './config'
+import { buildDatasources, buildSearchPaths, narrowToSources } from './config'
 
 describe('buildDatasources', () => {
   it('writes only enabled, fully configured sources with their AutoRAG template', () => {
@@ -38,14 +38,6 @@ describe('buildSearchPaths', () => {
     expect(buildSearchPaths(settings)).toEqual(['/docs', '/work'])
     settings.sources = { files: { enabled: false, paths: ['/docs'] } }
     expect(buildSearchPaths(settings)).toEqual([])
-  })
-})
-
-describe('buildProbeDatasources', () => {
-  it('lists every CLI-backed source', () => {
-    expect(Object.keys(buildProbeDatasources())).toEqual(
-      expect.arrayContaining(['kakaotalk', 'discord', 'slack', 'telegram', 'whatsapp', 'mail', 'notion'])
-    )
   })
 })
 

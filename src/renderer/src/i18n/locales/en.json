@@ -58,7 +58,10 @@
       "connected": "Connected",
       "ready": "Ready to connect",
       "needsTool": "Needs {{tool}}",
-      "error": "Can't connect"
+      "error": "Can't connect",
+      "unsupported": "{{os}} only",
+      "needsSetup": "Needs setup",
+      "checking": "Checking…"
     },
     "groups": {
       "chat": "Chats",
@@ -165,7 +168,9 @@
       "not-running": "{{source}} was skipped: it is not running right now.",
       "other": "{{source}} could not be searched.",
       "install": "How to connect",
-      "details": "Details"
+      "details": "Details",
+      "needs-setup": "{{source}} was skipped: {{tool}} is installed but not set up yet.",
+      "unsupported": "{{source}} was skipped: it is not available on this computer's operating system."
     }
   },
   "answer": {
