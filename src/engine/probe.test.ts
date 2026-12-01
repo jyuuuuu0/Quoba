@@ -22,6 +22,17 @@ describe('probeSource', () => {
     expect(probe.detail).toContain('notcrawl')
   })
 
+  it("finds discrawl's archive in LOCALAPPDATA on Windows", () => {
+    const db = join('C:\\Users\\me\\AppData\\Local', 'discrawl', 'discrawl.db')
+    const context = {
+      ...base,
+      env: { PATH: '', LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' },
+      executable: () => 'C:\\bin\\discrawl.exe',
+      exists: (path: string) => path === db
+    }
+    expect(probeSource(getSource('discord'), true, context).state).toBe('connected')
+  })
+
   it('asks for setup when discrawl has no archive yet', () => {
     const probe = probeSource(getSource('discord'), true, { ...base, executable: () => '/bin/discrawl' })
     expect(probe.state).toBe('needs-setup')
