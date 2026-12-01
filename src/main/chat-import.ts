@@ -18,19 +18,32 @@ function replaceRoom(dir: string, files: Map<string, string>): void {
   const stamp = `${process.pid}-${Date.now()}`
   const fresh = `${dir}.new-${stamp}`
   const old = `${dir}.old-${stamp}`
+  // The backup is deleted only once the new folder is in place or the backup is back.
+  let backupSafe = true
   try {
     mkdirSync(fresh, { recursive: true })
     for (const [name, body] of files) writeFileSync(join(fresh, name), body)
-    if (existsSync(dir)) renameSync(dir, old)
+    if (existsSync(dir)) {
+      renameSync(dir, old)
+      backupSafe = false
+    }
     try {
       renameSync(fresh, dir)
+      backupSafe = true
     } catch (error) {
-      if (existsSync(old)) renameSync(old, dir)
+      if (existsSync(old)) {
+        try {
+          renameSync(old, dir)
+          backupSafe = true
+        } catch {
+          throw new Error(`Could not restore the previous import; it is kept at ${old}`, { cause: error })
+        }
+      }
       throw error
     }
   } finally {
     rmSync(fresh, { recursive: true, force: true })
-    rmSync(old, { recursive: true, force: true })
+    if (backupSafe) rmSync(old, { recursive: true, force: true })
   }
 }
 
