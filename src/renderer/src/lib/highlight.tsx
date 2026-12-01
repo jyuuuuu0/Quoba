@@ -1,23 +1,16 @@
-/** Words of the query worth highlighting: two characters or longer, regex-escaped. */
-function terms(query: string): string[] {
-  return query
-    .split(/\s+/)
-    .map((word) => word.trim())
-    .filter((word) => word.length >= 2)
-    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-}
+import { highlightPattern } from './highlight-pattern'
 
-/** Wraps query words in the text with a subtle mint mark. */
+/** Wraps query terms in the text with a subtle mint mark (see `highlightPattern` for the rules). */
 export function Highlight({ text, query }: { text: string; query: string }): React.JSX.Element {
-  const words = terms(query)
-  if (words.length === 0) return <>{text}</>
-  const pattern = new RegExp(`(${words.join('|')})`, 'gi')
+  const pattern = highlightPattern(query)
+  if (!pattern) return <>{text}</>
   const parts = text.split(pattern)
   return (
     <>
       {parts.map((part, index) =>
         index % 2 === 1 ? (
-          <mark key={index} className="rounded-[3px] bg-mint-soft px-0.5 text-inherit">
+          // No horizontal padding: a mark inside a word must not split it visually.
+          <mark key={index} className="rounded-[3px] bg-mint-soft text-inherit">
             {part}
           </mark>
         ) : (
