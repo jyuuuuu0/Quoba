@@ -121,10 +121,19 @@ export function parseKakaoExport(content: string, fallbackRoom: string): ParsedC
 // Stored format: one message per line, continuation lines indented by two spaces.
 const STORED_LINE = /^\[(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})\] (.+?): (.*)$/
 
+// A ":" in a name would read as the separator, so names store it as "%3A" (and "%" as "%25").
+function escapeAuthor(author: string): string {
+  return author.replace(/%/g, '%25').replace(/:/g, '%3A')
+}
+
+function unescapeAuthor(author: string): string {
+  return author.replace(/%(25|3A)/g, (_, code: string) => (code === '25' ? '%' : ':'))
+}
+
 /** One stored line for a message. Line breaks inside it become indented continuation lines. */
 export function formatMessage(message: ImportedMessage): string {
   const [first = '', ...rest] = message.text.split('\n')
-  const author = message.author.replace(/:/g, '：')
+  const author = escapeAuthor(message.author)
   return [`[${message.time}] ${author}: ${first}`, ...rest.map((line) => `  ${line}`)].join('\n')
 }
 
@@ -134,8 +143,7 @@ export function parseStoredMessages(text: string): ImportedMessage[] {
   for (const line of text.split(/\r?\n/)) {
     const match = STORED_LINE.exec(line)
     if (match) {
-      // formatMessage swaps ":" in names for "：" so it cannot be read as the separator.
-      messages.push({ time: match[1]!, author: match[2]!.replace(/：/g, ':'), text: match[3]! })
+      messages.push({ time: match[1]!, author: unescapeAuthor(match[2]!), text: match[3]! })
       continue
     }
     const last = messages.at(-1)

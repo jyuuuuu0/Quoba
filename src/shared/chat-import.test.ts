@@ -56,12 +56,14 @@ describe('stored messages', () => {
   it('round-trips messages, including line breaks and colons in names', () => {
     const messages = [
       { author: '민지: 팀장', time: '2026-11-20T15:13', text: '좋아\n장소는 도서관!' },
-      { author: '동키', time: '2026-11-20T15:14', text: '시간: 3시' }
+      { author: '동키', time: '2026-11-20T15:14', text: '시간: 3시' },
+      { author: '민지： 100%', time: '2026-11-20T15:15', text: 'ok' }
     ]
     const stored = messages.map(formatMessage).join('\n')
     expect(parseStoredMessages(stored)).toEqual([
       { author: '민지: 팀장', time: '2026-11-20T15:13', text: '좋아\n장소는 도서관!' },
-      { author: '동키', time: '2026-11-20T15:14', text: '시간: 3시' }
+      { author: '동키', time: '2026-11-20T15:14', text: '시간: 3시' },
+      { author: '민지： 100%', time: '2026-11-20T15:15', text: 'ok' }
     ])
   })
 })
