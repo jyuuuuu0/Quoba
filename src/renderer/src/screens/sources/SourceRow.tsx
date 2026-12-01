@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/Switch'
 import { useSettings } from '@/stores/settings'
 import { useSources } from '@/stores/sources'
 import { GithubSetup } from './GithubSetup'
+import { KakaoImport } from './KakaoImport'
 
 const inputClass =
   'h-[30px] w-full rounded-control border border-line-strong bg-field px-2.5 text-base text-fg outline-none placeholder:text-fg-subtle focus:border-fg-faint'
@@ -162,6 +163,8 @@ function SetupFields({ source }: { source: SourceDefinition }): React.JSX.Elemen
           </Button>
         </form>
       )
+    case 'kakaotalk':
+      return <KakaoImport />
     case 'mail':
       return (
         <form
@@ -201,13 +204,18 @@ export function SourceRow({ source }: { source: SourceDefinition }): React.JSX.E
   const needsSetup = source.setup === 'cli' && probe?.state === 'needs-setup'
   // AutoRAG does not run this source on this operating system at all (KakaoTalk outside macOS).
   const unsupported = probe?.state === 'unsupported'
-  const hasFields = source.setup !== 'cli' || source.id === 'mail'
+  // KakaoTalk always has a panel: importing exports works on every OS.
+  const hasFields = source.setup !== 'cli' || source.id === 'mail' || source.id === 'kakaotalk'
+  const importedChats = source.id === 'kakaotalk' ? (options?.imports?.length ?? 0) : 0
   // Folder, repo and feed sources can be switched off without losing what was entered.
   const hasConfig =
     (options?.paths?.length ?? 0) + (options?.repos?.length ?? 0) + (options?.feeds?.length ?? 0) > 0
   let badge: React.ReactNode = null
   // A failed check wins over "enabled": the switch only says the source is selected, not that it works.
-  if (unsupported)
+  // Imported chats make the source usable even where its live connection is not.
+  if (importedChats > 0 && enabled)
+    badge = <Badge tone="good">{t('sources.state.imported', { count: importedChats })}</Badge>
+  else if (unsupported)
     badge = <Badge tone="muted">{t('sources.state.unsupported', { os: osName(probe?.detail) })}</Badge>
   else if (needsTool) badge = <Badge tone="warn">{t('sources.state.needsTool', { tool: source.cli })}</Badge>
   else if (needsSetup) badge = <Badge tone="warn">{t('sources.state.needsSetup')}</Badge>
@@ -236,7 +244,11 @@ export function SourceRow({ source }: { source: SourceDefinition }): React.JSX.E
             onClick={() => setOpen(!open)}
             className="flex items-center gap-1 rounded-control px-2 py-1 text-sm text-fg-muted hover:bg-hover hover:text-fg"
           >
-            {needsTool || needsSetup ? t('sources.howToConnect') : t('sources.configure')}
+            {source.id === 'kakaotalk'
+              ? t('sources.kakao.open')
+              : needsTool || needsSetup
+                ? t('sources.howToConnect')
+                : t('sources.configure')}
             <ChevronDown
               aria-hidden="true"
               size={13}
@@ -247,8 +259,8 @@ export function SourceRow({ source }: { source: SourceDefinition }): React.JSX.E
         {(source.setup === 'cli' || hasConfig) && (
           <Switch
             // An unsupported source is shown off and locked; the saved choice is kept as it is.
-            checked={enabled && !unsupported}
-            disabled={unsupported || (!enabled && needsTool)}
+            checked={enabled && (!unsupported || importedChats > 0)}
+            disabled={importedChats === 0 && (unsupported || (!enabled && needsTool))}
             label={t('sources.toggle', { name: t(`sourceNames.${source.id}`) })}
             onChange={(checked) => void save(source.id, { enabled: checked })}
           />
