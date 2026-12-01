@@ -61,7 +61,9 @@
       "error": "Can't connect",
       "unsupported": "{{os}} only",
       "needsSetup": "Needs setup",
-      "checking": "Checking…"
+      "checking": "Checking…",
+      "imported_one": "{{count}} chat imported",
+      "imported_other": "{{count}} chats imported"
     },
     "groups": {
       "chat": "Chats",
@@ -123,6 +125,22 @@
       "failed": "Could not finish. Make sure the Discord app has been opened on this computer, then try again.",
       "note": "Only messages the Discord app has cached are imported, not your whole history. Run it again later to add newer ones.",
       "reimport": "Import new messages"
+    },
+    "kakao": {
+      "open": "Import chats",
+      "stepPc": "KakaoTalk for PC: open a chat, choose ☰ menu → Export chat, and save it as a .txt file.",
+      "stepMobile": "On your phone: chat room settings → Export chat → Text only, then move the file to this computer.",
+      "stepImport": "Press Import below and pick the .txt files. Importing a chat again replaces it with the newer export.",
+      "import": "Import export files",
+      "importing": "Importing…",
+      "imported_one": "Imported {{count}} chat.",
+      "imported_other": "Imported {{count}} chats.",
+      "failed": "No messages found in: {{files}}",
+      "importError": "Could not import the files.",
+      "summary_one": "{{messages}} message · {{from}} – {{to}}",
+      "summary_other": "{{messages}} messages · {{from}} – {{to}}",
+      "remove": "Remove {{room}}",
+      "note": "Imports are a snapshot: export and import again to add newer messages. The files stay on this computer."
     }
   },
   "sourceNames": {

@@ -26,6 +26,18 @@ export const DEFAULT_SHORTCUTS: ShortcutMap = {
 
 export const DEFAULT_GLOBAL_SHORTCUT = 'Alt+Space'
 
+/** A chat imported from an export file (KakaoTalk "Export chat"), stored under Quoba's imports folder. */
+export interface ChatImport {
+  room: string
+  /** Folder name under `imports/<source>/`. */
+  folder: string
+  messages: number
+  /** First and last message, `YYYY-MM-DDTHH:mm`. */
+  from: string
+  to: string
+  importedAt: string
+}
+
 export interface SourceSettings {
   enabled: boolean
   /** Folder for Obsidian vaults and local documents. */
@@ -38,6 +50,8 @@ export interface SourceSettings {
   account?: string
   /** Short summary of what this source holds; helps AutoRAG decide where to look. */
   description?: string
+  /** Chats imported from export files (KakaoTalk). */
+  imports?: ChatImport[]
 }
 
 export interface Settings {

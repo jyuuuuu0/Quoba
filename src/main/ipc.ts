@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { join } from 'node:path'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { z } from 'zod'
 import { LANGUAGES } from '@shared/i18n'
 import type { InvokeChannel, QuobaEvents, QuobaInvoke } from '@shared/ipc'
-import { SHORTCUT_ACTIONS } from '@shared/settings'
+import { SHORTCUT_ACTIONS, type ChatImport } from '@shared/settings'
 import { SOURCE_IDS } from '@shared/sources'
+import { importKakaoFiles, removeImport } from './chat-import'
 import type { EngineClient } from './engine'
 import { describeAccount, ghCliToken } from './github'
 import { DISCRAWL, installedTool, installTool, runTool } from './tools'
@@ -27,8 +29,18 @@ const searchRequest = z.object({
     .optional()
 })
 
+const chatImport = z.object({
+  room: z.string().max(200),
+  folder: z.string().max(200),
+  messages: z.number().int().nonnegative(),
+  from: z.string().max(40),
+  to: z.string().max(40),
+  importedAt: z.string().max(40)
+})
+
 const sourceSettings = z.object({
   enabled: z.boolean(),
+  imports: z.array(chatImport).max(500).optional(),
   paths: z.array(z.string()).optional(),
   repos: z.array(z.string().regex(/^[\w.-]+\/[\w.-]+$/)).optional(),
   feeds: z.array(z.url({ protocol: /^https?$/ })).optional(),
@@ -142,6 +154,45 @@ export function registerIpc({
       connecting = undefined
     })
     return connecting
+  })
+  // KakaoTalk export imports live next to AutoRAG's home, where the engine adds them to its folders.
+  const importsDir = join(app.getPath('userData'), 'imports')
+  const saveImports = (update: (current: ChatImport[]) => ChatImport[], turnOn: boolean): void => {
+    const previous = store.get()
+    const current = previous.sources.kakaotalk ?? { enabled: false }
+    const imports = update(current.imports ?? [])
+    // Importing (even a room again) turns the source on; removing leaves the switch as it was.
+    const enabled = turnOn || current.enabled
+    const next = store.update({ sources: { kakaotalk: { ...current, enabled, imports } } })
+    onSettingsChanged(previous)
+    broadcast('settings:changed', next)
+  }
+  handle('imports:kakaotalk', async () => {
+    const picked = await dialog.showOpenDialog({
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'KakaoTalk', extensions: ['txt'] }]
+    })
+    if (picked.canceled || picked.filePaths.length === 0) return { imported: [], failed: [], canceled: true }
+    const result = importKakaoFiles(picked.filePaths, importsDir)
+    if (result.imported.length > 0) {
+      saveImports(
+        (current) => [
+          ...current.filter((item) => !result.imported.some((added) => added.folder === item.folder)),
+          ...result.imported
+        ],
+        true
+      )
+      void engine.request('refresh', {}).catch(() => undefined)
+    }
+    return { ...result, canceled: false }
+  })
+  handle('imports:remove', (params) => {
+    const { folder } = z
+      .object({ source: z.literal('kakaotalk'), folder: z.string().min(1).max(200) })
+      .parse(params)
+    removeImport(importsDir, 'kakaotalk', folder)
+    saveImports((current) => current.filter((item) => item.folder !== folder), false)
+    void engine.request('refresh', {}).catch(() => undefined)
   })
   handle('sources:pickFolder', async () => {
     const result = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] })
