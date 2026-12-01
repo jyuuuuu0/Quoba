@@ -42,6 +42,16 @@ export function AnswerSection(): React.JSX.Element | null {
   const signIn = useEngine((state) => state.signIn)
   const run = useSearch((state) => state.run)
 
+  // A cancelled or failed sign-in just leaves the button as it was; only a success retries.
+  const signInAndRetry = async (): Promise<void> => {
+    try {
+      await signIn()
+    } catch {
+      return
+    }
+    void run()
+  }
+
   if (!signedIn) {
     if (!query) return null
     return (
@@ -50,15 +60,7 @@ export function AnswerSection(): React.JSX.Element | null {
           <span>{t('answer.signInTitle')}</span>
           <span className="text-sm text-fg-subtle">{t('answer.signInBody')}</span>
         </div>
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={signingIn}
-          onClick={async () => {
-            await signIn()
-            void run()
-          }}
-        >
+        <Button variant="primary" size="sm" disabled={signingIn} onClick={() => void signInAndRetry()}>
           {signingIn ? t('answer.waitingForBrowser') : t('answer.signIn')}
         </Button>
       </section>
@@ -87,14 +89,7 @@ export function AnswerSection(): React.JSX.Element | null {
           <div className="flex items-center gap-3">
             <p className="m-0 flex-1 text-fg-muted">{t(`answer.errors.${answer.error ?? 'unknown'}`)}</p>
             {answer.error === 'sign-in-again' && (
-              <Button
-                size="sm"
-                disabled={signingIn}
-                onClick={async () => {
-                  await signIn()
-                  void run()
-                }}
-              >
+              <Button size="sm" disabled={signingIn} onClick={() => void signInAndRetry()}>
                 {signingIn ? t('answer.waitingForBrowser') : t('answer.signInAgain')}
               </Button>
             )}
