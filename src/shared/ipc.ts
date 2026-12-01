@@ -32,6 +32,11 @@ export interface QuobaInvoke {
   'promises:list': { params: void; result: PromiseItem[] }
   'promises:setStatus': { params: { id: string; status: PromiseStatus }; result: void }
   'sources:probe': { params: void; result: SourceProbe[] }
+  /**
+   * Installs a source's companion CLI if needed (Quoba-managed tools only: discrawl) and runs its
+   * first import, then re-checks sources and re-indexes.
+   */
+  'tools:connect': { params: { source: 'discord' }; result: { installed: boolean } }
   'sources:pickFolder': { params: void; result: string | null }
   'sources:setToken': { params: { sourceId: 'github'; token: string | null }; result: void }
   /** Connects with the given token, else the saved one, else the GitHub CLI's login. */
