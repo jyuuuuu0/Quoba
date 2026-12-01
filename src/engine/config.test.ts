@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { defaultSettings } from '@shared/settings'
 import { buildDatasources, buildSearchPaths, narrowToSources } from './config'
@@ -58,5 +59,35 @@ describe('narrowToSources', () => {
     const narrowed = narrowToSources(config, ['files'], '/empty')
     expect(narrowed.searchPaths).toEqual(['/docs'])
     expect(narrowed.datasources).toEqual({})
+  })
+})
+
+describe('imported chats', () => {
+  const base = defaultSettings('ko')
+  const withImports = {
+    ...base,
+    sources: {
+      files: { enabled: true, paths: ['/docs'] },
+      kakaotalk: {
+        enabled: true,
+        imports: [{ room: '팀플', folder: '팀플', messages: 3, from: '', to: '', importedAt: '' }]
+      }
+    }
+  }
+
+  it('adds the imported chat folder only when KakaoTalk is on and has imports', () => {
+    expect(buildSearchPaths(withImports, '/data/imports')).toEqual([
+      '/docs',
+      join('/data/imports', 'kakaotalk')
+    ])
+    const off = { ...withImports, sources: { ...withImports.sources, kakaotalk: { enabled: false } } }
+    expect(buildSearchPaths(off, '/data/imports')).toEqual(['/docs'])
+  })
+
+  it('keeps imported chats for a KakaoTalk filter and documents for a files filter', () => {
+    const config = { searchPaths: ['/docs', '/chats'], datasources: {} }
+    expect(narrowToSources(config, ['kakaotalk'], '/empty', '/chats').searchPaths).toEqual(['/chats'])
+    expect(narrowToSources(config, ['files'], '/empty', '/chats').searchPaths).toEqual(['/docs'])
+    expect(narrowToSources(config, ['discord'], '/empty', '/chats').searchPaths).toEqual(['/empty'])
   })
 })
