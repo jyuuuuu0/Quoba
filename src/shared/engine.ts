@@ -90,8 +90,9 @@ export interface AuthStatus {
 /** Result of checking whether a source can be connected on this computer. */
 export interface SourceProbe {
   id: SourceId
-  state: 'ready' | 'connected' | 'missing-tool' | 'needs-setup' | 'error'
-  /** What the user has to do next, in plain words from AutoRAG. */
+  /** `unsupported`: AutoRAG does not run this source on this operating system (detail names the one it needs). */
+  state: 'ready' | 'connected' | 'missing-tool' | 'needs-setup' | 'unsupported' | 'error'
+  /** What the user has to do next, in plain words. */
   detail?: string
 }
 

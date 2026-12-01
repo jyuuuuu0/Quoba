@@ -2,11 +2,9 @@
  * Engine process. Runs AutoRAG in an Electron utility process so indexing and search
  * never block the window. The main process talks to it through `EngineRequest` messages.
  */
-import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { existsSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import type {
   AnswerEvent,
   EngineStatus,
@@ -16,9 +14,10 @@ import type {
   UnsearchedSource
 } from '@shared/engine'
 import type { Settings } from '@shared/settings'
-import { isSourceId } from '@shared/sources'
+import { SOURCES } from '@shared/sources'
 import { DazziAuth } from './auth'
-import { buildDatasources, buildProbeDatasources, buildSearchPaths, narrowToSources } from './config'
+import { buildDatasources, buildSearchPaths, narrowToSources } from './config'
+import { probeSource } from './probe'
 import { toCitation, toSearchHit, toSourceId, type RawAnswerResult, type RawResult } from './normalize'
 import { extractDue, isPromise, PROMISE_QUERIES } from './promises'
 import type { EngineEvent, EngineMethod, EngineMethods, EngineRequest, EngineResponse } from './protocol'
@@ -68,16 +67,16 @@ function getAuth(): Promise<DazziAuth> {
 
 /** Writes AutoRAG's config from Quoba's settings and rebuilds the model-free runtime. */
 /**
- * Sources whose companion CLI the last probe could not find. They stay switched on in settings
- * (the user may install the tool later) but are left out of AutoRAG's config, so indexing and
- * search do not fail on them every time.
+ * Sources the last probe found AutoRAG cannot run (CLI missing, not set up, or not supported on
+ * this OS), with the reason a search reports. They stay switched on in settings (the user may fix
+ * them later) but are left out of AutoRAG's config, so indexing and search do not fail on them.
  */
-let missingTools = new Set<string>()
+let unavailable = new Map<string, string>()
 let probedOnce = false
 
-/** Enabled sources AutoRAG cannot run because their CLI is missing. */
-function enabledMissing(): string[] {
-  return settings ? Object.keys(buildDatasources(settings)).filter((id) => missingTools.has(id)) : []
+/** Enabled sources AutoRAG cannot run right now. */
+function enabledUnavailable(): string[] {
+  return settings ? Object.keys(buildDatasources(settings)).filter((id) => unavailable.has(id)) : []
 }
 
 async function configure(next: Settings): Promise<void> {
@@ -93,7 +92,7 @@ async function configure(next: Settings): Promise<void> {
   // (OpenRouter before sign-in). Drop those pins so AutoRAG picks Dazzi once the user signs in.
   const { jev: _jev, queryDecomposition: _queryDecomposition, ...raw } = lib.readRawConfigObject(configPath)
   const datasources = Object.fromEntries(
-    Object.entries(buildDatasources(next)).filter(([id]) => !missingTools.has(id))
+    Object.entries(buildDatasources(next)).filter(([id]) => !unavailable.has(id))
   )
   lib.writeConfigObject(configPath, { ...raw, searchPaths, datasources })
   lite = lib.createAutoRAGLite({ env, cwd: autoragHome })
@@ -152,11 +151,11 @@ async function search(params: EngineMethods['search']['params']): Promise<Search
   const wanted = sources.filter((id) => id !== 'files')
   // Sources left out because their CLI is missing are reported once, with a reason the screen can
   // turn into "install this tool"; anything else not running is reported as such.
-  const missing = (sources.length > 0 ? wanted : enabledMissing()).filter((id) => missingTools.has(id))
+  const left = (sources.length > 0 ? wanted : enabledUnavailable()).filter((id) => unavailable.has(id))
   const skipped: UnsearchedSource[] = [
-    ...missing.map((source) => ({ source, reason: 'binary-missing' })),
+    ...left.map((source) => ({ source, reason: unavailable.get(source) ?? 'not running' })),
     ...wanted
-      .filter((id) => !known.has(id) && !missingTools.has(id))
+      .filter((id) => !known.has(id) && !unavailable.has(id))
       .map((source) => ({ source, reason: 'not running' }))
   ]
   const selection =
@@ -273,84 +272,45 @@ async function answer(params: EngineMethods['answer']['params']): Promise<void> 
   }
 }
 
-function cliPath(): string {
-  const require = createRequire(import.meta.url)
-  // The package does not export ./package.json; its root entry is dist/index.js, next to dist/cli.
-  return join(dirname(require.resolve('@autorag/librarian')), 'cli/index.js')
-}
-
-/** `autorag setup` checks external CLIs; a stuck check must not hang the probe forever. */
-const CLI_TIMEOUT_MS = 60_000
-
-function runCli(args: string[], extraEnv: NodeJS.ProcessEnv): Promise<string> {
-  return new Promise((resolve, reject) => {
-    // The Electron binary runs as plain Node with ELECTRON_RUN_AS_NODE.
-    const child = spawn(process.execPath, [cliPath(), ...args], {
-      env: { ...env, ...extraEnv, ELECTRON_RUN_AS_NODE: '1' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: CLI_TIMEOUT_MS
-    })
-    let stdout = ''
-    let stderr = ''
-    child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()))
-    child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString()))
-    child.on('error', reject)
-    child.on('close', (code, signal) => {
-      if (code === 0) resolve(stdout)
-      else if (signal)
-        reject(new Error(`autorag ${args[0]} stopped (${signal}), possibly after ${CLI_TIMEOUT_MS} ms`))
-      else reject(new Error(stderr || `exit ${code}`))
-    })
-  })
+/** Sources AutoRAG cannot run right now, and the reason reported when a search skips them. */
+const SKIP_REASON: Partial<Record<SourceProbe['state'], string>> = {
+  'missing-tool': 'binary-missing',
+  'needs-setup': 'needs-setup',
+  unsupported: 'unsupported-platform'
 }
 
 /**
- * Asks AutoRAG which chat and notes sources this computer can run. Runs `autorag setup`
- * against a throwaway home so the probe never edits the user's real configuration.
+ * Checks which CLI-backed sources this computer can run. Runs in-process with AutoRAG's own
+ * rules (platform, binary on PATH, local store) instead of `autorag setup`, which loads the
+ * embedding model first and could take longer than any reasonable timeout.
  */
 async function probeSources(): Promise<SourceProbe[]> {
-  const lib = await librarian()
-  const probeHome = mkdtempSync(join(tmpdir(), 'quoba-probe-'))
-  try {
-    const probeConfig = join(probeHome, 'config.json')
-    lib.writeDefaultConfig(probeConfig, { searchPaths: [probeHome] }, { env, cwd: probeHome })
-    const raw = lib.readRawConfigObject(probeConfig)
-    writeFileSync(probeConfig, JSON.stringify({ ...raw, datasources: buildProbeDatasources() }))
-    const output = await runCli(['setup', '--format', 'json'], { AUTORAG_HOME: probeHome })
-    const report = JSON.parse(output.slice(output.indexOf('{'))) as {
-      datasources?: { name: string; state: 'configured' | 'skipped' | 'blocked'; reason?: string }[]
-    }
-    const configured = new Set(Object.keys(settings ? buildDatasources(settings) : {}))
-    const probes = (report.datasources ?? []).flatMap((entry): SourceProbe[] => {
-      if (!isSourceId(entry.name)) return []
-      if (entry.state === 'configured')
-        return [{ id: entry.name, state: configured.has(entry.name) ? 'connected' : 'ready' }]
-      if (entry.state === 'skipped') return [{ id: entry.name, state: 'missing-tool', detail: entry.reason }]
-      return [{ id: entry.name, state: 'error', detail: entry.reason }]
-    })
-    const nextMissing = new Set(
-      probes.filter((probe) => probe.state === 'missing-tool').map((probe) => probe.id)
-    )
-    const changed =
-      nextMissing.size !== missingTools.size || [...nextMissing].some((id) => !missingTools.has(id))
-    const previous = missingTools
-    missingTools = nextMissing
-    // A tool was installed or removed: rewrite AutoRAG's config and index what is now available.
-    if (changed && settings) {
-      try {
-        await configure(settings)
-      } catch (error) {
-        // The config still reflects the old set: restore it so the next check sees the change
-        // again and retries, instead of treating it as already applied.
-        missingTools = previous
-        throw error
-      }
-      void refresh().catch(() => undefined)
-    }
-    return probes
-  } finally {
-    rmSync(probeHome, { recursive: true, force: true })
+  const enabled = new Set(Object.keys(settings ? buildDatasources(settings) : {}))
+  const context = { platform: process.platform, env, workspace: autoragHome }
+  const probes = SOURCES.filter((source) => source.setup === 'cli').map((source) =>
+    probeSource(source, enabled.has(source.id), context)
+  )
+  const next = new Map<string, string>()
+  for (const probe of probes) {
+    const reason = SKIP_REASON[probe.state]
+    if (reason) next.set(probe.id, reason)
   }
+  const changed = next.size !== unavailable.size || [...next.keys()].some((id) => !unavailable.has(id))
+  const previous = unavailable
+  unavailable = next
+  // A tool was installed or removed: rewrite AutoRAG's config and index what is now available.
+  if (changed && settings) {
+    try {
+      await configure(settings)
+    } catch (error) {
+      // The config still reflects the old set: restore it so the next check sees the change
+      // again and retries, instead of treating it as already applied.
+      unavailable = previous
+      throw error
+    }
+    void refresh().catch(() => undefined)
+  }
+  return probes
 }
 
 const handlers: {

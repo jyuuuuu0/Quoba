@@ -45,16 +45,6 @@ export function buildSearchPaths(settings: Settings): string[] {
   return files?.enabled ? [...new Set(files.paths ?? [])] : []
 }
 
-/** Every datasource template, used to ask AutoRAG which ones this computer can run. */
-export function buildProbeDatasources(): Record<string, DatasourceEntry> {
-  const entries: Record<string, DatasourceEntry> = {}
-  for (const source of SOURCES) {
-    if (source.id === 'files' || source.setup !== 'cli') continue
-    entries[source.id] = { type: source.template }
-  }
-  return entries
-}
-
 /**
  * Narrows AutoRAG's config to the sources a search asked for, so AI answers honour the same
  * source filter as plain search. No selection leaves the config unchanged.
