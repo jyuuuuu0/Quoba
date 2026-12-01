@@ -11,7 +11,7 @@ import {
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { app } from 'electron'
 
 /**
@@ -124,6 +124,13 @@ export async function installTool(tool: ToolRelease): Promise<string> {
     const target = join(toolsBinDir(), exe(tool.name))
     copyFileSync(binary, target)
     if (process.platform !== 'win32') chmodSync(target, 0o755)
+    // The MIT license asks that its notice travel with every copy: keep it beside the tool.
+    const license = findFile(extracted, 'LICENSE') ?? findFile(extracted, 'LICENSE.md')
+    if (license) {
+      const licenses = join(dirname(toolsBinDir()), 'licenses')
+      mkdirSync(licenses, { recursive: true })
+      copyFileSync(license, join(licenses, `${tool.name}-LICENSE.txt`))
+    }
     return target
   } finally {
     rmSync(work, { recursive: true, force: true })
