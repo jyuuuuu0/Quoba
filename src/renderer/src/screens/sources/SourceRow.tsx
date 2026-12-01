@@ -9,6 +9,7 @@ import { SourceIcon } from '@/components/ui/SourceIcon'
 import { Switch } from '@/components/ui/Switch'
 import { useSettings } from '@/stores/settings'
 import { useSources } from '@/stores/sources'
+import { DiscordConnect } from './DiscordConnect'
 import { GithubSetup } from './GithubSetup'
 
 const inputClass =
@@ -256,7 +257,9 @@ export function SourceRow({ source }: { source: SourceDefinition }): React.JSX.E
       </div>
       {open && (
         <div className="flex flex-col gap-3 pb-4 pl-8">
-          {needsTool && (
+          {/* Discord is the one CLI source Quoba can install and set up by itself. */}
+          {source.id === 'discord' && (needsTool || needsSetup) && <DiscordConnect />}
+          {needsTool && source.id !== 'discord' && (
             <div className="flex flex-col gap-1.5 text-sm text-fg-muted">
               <p className="m-0">{t('sources.installHelp', { tool: source.cli })}</p>
               {source.cliPackage && (
@@ -267,7 +270,7 @@ export function SourceRow({ source }: { source: SourceDefinition }): React.JSX.E
               {probe?.detail && <p className="m-0 text-xs text-fg-subtle">{probe.detail}</p>}
             </div>
           )}
-          {needsSetup && (
+          {needsSetup && source.id !== 'discord' && (
             <div className="flex flex-col gap-1.5 text-sm text-fg-muted">
               <p className="m-0">{t('sources.setupHelp', { tool: source.cli })}</p>
               {probe?.detail && <p className="m-0 text-xs text-fg-subtle">{probe.detail}</p>}

@@ -114,6 +114,14 @@
     "mail": {
       "account": "Mail account",
       "accountPlaceholder": "Account name set up in mailcrawl"
+    },
+    "discord": {
+      "body": "Quoba installs discrawl for you and imports the messages the Discord app has stored on this computer. No bot token needed.",
+      "connect": "Install and import",
+      "working": "Installing and importing… this can take a few minutes",
+      "done": "Done. Discord messages are being indexed.",
+      "failed": "Could not finish. Make sure the Discord app has been opened on this computer, then try again.",
+      "note": "Only messages the Discord app has cached are imported, not your whole history. Run it again later to add newer ones."
     }
   },
   "sourceNames": {
