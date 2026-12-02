@@ -31,6 +31,11 @@ export interface ToolRelease {
   checksums: readonly string[]
   /** Operating systems the project publishes builds for. */
   platforms: readonly NodeJS.Platform[]
+  /**
+   * Where Quoba publishes its own build for an OS the project ships none for: a release of this
+   * repository with the same archive names and checksum file (see .github/workflows).
+   */
+  builds?: Partial<Record<NodeJS.Platform, { repo: string; tag: string }>>
 }
 
 const EVERY_OS = ['win32', 'darwin', 'linux'] as const
@@ -51,7 +56,7 @@ export const TELECRAWL: ToolRelease = {
   platforms: EVERY_OS
 }
 
-// No Windows builds are published for these two yet (see #41).
+// No Windows build is published for slacrawl (see #41).
 export const SLACRAWL: ToolRelease = {
   name: 'slacrawl',
   version: '0.12.0',
@@ -66,7 +71,10 @@ export const NOTCRAWL: ToolRelease = {
   version: '0.6.13',
   repo: 'openclaw/notcrawl',
   checksums: ['sha256sums.txt'],
-  platforms: ['darwin', 'linux']
+  platforms: EVERY_OS,
+  // notcrawl's code reads Notion's Windows cache, but it publishes no Windows build: Quoba builds
+  // the same tag unchanged (.github/workflows/notcrawl-windows.yml).
+  builds: { win32: { repo: 'jyuuuuu0/Quoba', tag: 'notcrawl-0.6.13' } }
 }
 
 /** Where installed tools live; the engine puts this folder first on its PATH. */
@@ -151,7 +159,10 @@ export async function installTool(tool: ToolRelease): Promise<string> {
     throw new Error(`${tool.name} has no release for ${process.platform}`)
   }
   const { os, arch } = releaseTarget()
-  const base = `https://github.com/${tool.repo}/releases/download/v${tool.version}`
+  const own = tool.builds?.[process.platform]
+  const base = own
+    ? `https://github.com/${own.repo}/releases/download/${own.tag}`
+    : `https://github.com/${tool.repo}/releases/download/v${tool.version}`
   const picked = pickArchive((await downloadChecksums(base, tool.checksums)).toString('utf8'), tool, os, arch)
   if (!picked) throw new Error(`${tool.name} ${tool.version} has no release for ${os}/${arch}`)
   const { archive } = picked

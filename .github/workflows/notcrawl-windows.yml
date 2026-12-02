@@ -1,0 +1,56 @@
+name: notcrawl Windows build
+
+# notcrawl publishes no Windows release, though its code supports Windows (Notion's cache in
+# %APPDATA%\Notion). This builds the upstream tag for Windows, unchanged, and publishes it as a
+# release of this repository, which Quoba downloads and checks against sha256sums.txt.
+# Push a tag `notcrawl-<version>` (for example notcrawl-0.6.13) to build that version.
+
+on:
+  push:
+    tags: ['notcrawl-*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read the version from the tag
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#notcrawl-}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: openclaw/notcrawl
+          ref: v${{ steps.version.outputs.version }}
+          path: notcrawl
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: notcrawl/go.mod
+          cache: false
+      - name: Build for Windows (same flags as upstream's GoReleaser config)
+        working-directory: notcrawl
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p ../dist
+          for arch in amd64 arm64; do
+            name="notcrawl_${VERSION}_windows_${arch}"
+            mkdir -p "../stage/$name"
+            CGO_ENABLED=0 GOOS=windows GOARCH="$arch" go build -trimpath \
+              -ldflags "-s -w -X main.version=${VERSION}" \
+              -o "../stage/$name/notcrawl.exe" ./cmd/notcrawl
+            cp README.md LICENSE "../stage/$name/"
+            (cd "../stage/$name" && zip -q "../../dist/$name.zip" notcrawl.exe README.md LICENSE)
+          done
+          cd ../dist && sha256sum *.zip > sha256sums.txt && cat sha256sums.txt
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "notcrawl ${VERSION} for Windows" \
+            --notes "Windows build of [openclaw/notcrawl v${VERSION}](https://github.com/openclaw/notcrawl/releases/tag/v${VERSION}), built unchanged from that tag by \`.github/workflows/notcrawl-windows.yml\`. MIT, Copyright (c) 2026 Vincent Koc (LICENSE in each archive). Quoba downloads these for its Notion source." \
+            --latest=false
