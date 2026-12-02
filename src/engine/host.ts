@@ -23,6 +23,7 @@ import {
   importedChatRoot,
   narrowToSources
 } from './config'
+import { findGeneratedFolders } from './exclude'
 import { findCli, findExecutable, probeSource } from './probe'
 import {
   expandImportedChat,
@@ -111,11 +112,25 @@ async function configure(next: Settings): Promise<void> {
   if (!existsSync(configPath)) lib.writeDefaultConfig(configPath, { searchPaths }, { env, cwd: autoragHome })
   // writeDefaultConfig pins the AI provider that was available when the file was created
   // (OpenRouter before sign-in). Drop those pins so AutoRAG picks Dazzi once the user signs in.
-  const { jev: _jev, queryDecomposition: _queryDecomposition, ...raw } = lib.readRawConfigObject(configPath)
+  const {
+    jev: _jev,
+    queryDecomposition: _queryDecomposition,
+    excludePaths: _excludePaths,
+    ...raw
+  } = lib.readRawConfigObject(configPath)
   const datasources = Object.fromEntries(
     Object.entries(buildDatasources(next, cliPaths())).filter(([id]) => !unavailable.has(id))
   )
-  lib.writeConfigObject(configPath, { ...raw, searchPaths, datasources })
+  // Dependency and build folders inside the chosen folders (a code project's node_modules can hold
+  // hundreds of thousands of files) are left out, so each refresh does not walk them again.
+  const excludePaths = await findGeneratedFolders(chosen)
+  lib.writeConfigObject(configPath, {
+    ...raw,
+    searchPaths,
+    datasources,
+    // AutoRAG rejects an empty list.
+    ...(excludePaths.length > 0 ? { excludePaths } : {})
+  })
   lite = lib.createAutoRAGLite({ env, cwd: autoragHome })
   if (status.state === 'starting') setStatus({ state: 'ready' })
   // Check the CLIs once per launch, without blocking startup, so a missing one is skipped even
