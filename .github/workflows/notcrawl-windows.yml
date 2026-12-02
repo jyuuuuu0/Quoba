@@ -3,7 +3,9 @@ name: notcrawl Windows build
 # notcrawl publishes no Windows release, though its code supports Windows (Notion's cache in
 # %APPDATA%\Notion). This builds the upstream tag for Windows, unchanged, and publishes it as a
 # release of this repository, which Quoba downloads and checks against sha256sums.txt.
-# Push a tag `notcrawl-<version>` (for example notcrawl-0.6.13) to build that version.
+# Push a tag `notcrawl-<version>` (for example notcrawl-0.6.13) to build that version, then copy
+# the printed SHA-256 sums into NOTCRAWL.builds.win32 in src/main/tools.ts: Quoba refuses archives
+# whose hash differs from the pinned one. A release is never replaced: to rebuild, use a new tag.
 
 on:
   push:
