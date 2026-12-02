@@ -2,15 +2,17 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { z } from 'zod'
-import { AUTO_SOURCES, autoSourcesFor, type AutoConnectResult, type AutoSourceId } from '@shared/auto-connect'
+import { AUTO_SOURCES, autoSourcesFor, type AutoConnectResult } from '@shared/auto-connect'
 import { LANGUAGES } from '@shared/i18n'
 import type { InvokeChannel, QuobaEvents, QuobaInvoke } from '@shared/ipc'
 import { SHORTCUT_ACTIONS, type ChatImport } from '@shared/settings'
-import { SOURCE_IDS } from '@shared/sources'
+import { SOURCE_IDS, type SourceId } from '@shared/sources'
+import { GMAIL_ACCOUNT } from '../engine/config'
 import { importKakaoFiles, removeImport } from './chat-import'
 import type { EngineClient } from './engine'
 import { describeAccount, ghCliToken } from './github'
 import { connectSource, failureReason } from './auto-connect'
+import { connectGmail, syncGmail } from './mail'
 import type { PromiseStore } from './promise-store'
 import type { Secrets } from './secrets'
 import type { SettingsStore } from './settings-store'
@@ -46,6 +48,7 @@ const sourceSettings = z.object({
   repos: z.array(z.string().regex(/^[\w.-]+\/[\w.-]+$/)).optional(),
   feeds: z.array(z.url({ protocol: /^https?$/ })).optional(),
   account: z.string().max(200).optional(),
+  email: z.email().max(320).optional(),
   description: z.string().max(500).optional()
 })
 
@@ -133,7 +136,7 @@ export function registerIpc({
 
   handle('sources:probe', () => engine.request('probeSources', {}))
   // Turns sources on after a successful import, then re-checks them and re-indexes once.
-  const afterConnect = async (sources: readonly AutoSourceId[]): Promise<void> => {
+  const afterConnect = async (sources: readonly SourceId[]): Promise<void> => {
     if (sources.length > 0) {
       const previous = store.get()
       const off = sources.filter((id) => !previous.sources[id]?.enabled)
@@ -183,6 +186,30 @@ export function registerIpc({
       return results
     })
   )
+  handle('mail:connectGmail', (params) => {
+    const { email, appPassword } = z
+      .object({ email: z.email().max(320), appPassword: z.string().trim().min(1).max(200) })
+      .parse(params)
+    return exclusive(async () => {
+      await connectGmail(email, appPassword)
+      // Import before the source is switched on, so AutoRAG's own sync never runs alongside it.
+      let messages = 0
+      let syncError: string | undefined
+      try {
+        messages = await syncGmail()
+      } catch (error) {
+        syncError = failureReason(error)
+      }
+      const previous = store.get()
+      const next = store.update({
+        sources: { mail: { ...previous.sources.mail, enabled: true, account: GMAIL_ACCOUNT, email } }
+      })
+      onSettingsChanged(previous)
+      broadcast('settings:changed', next)
+      await afterConnect([])
+      return syncError === undefined ? { messages } : { messages, syncError }
+    })
+  })
   // KakaoTalk export imports live next to AutoRAG's home, where the engine adds them to its folders.
   const importsDir = join(app.getPath('userData'), 'imports')
   const saveImports = (update: (current: ChatImport[]) => ChatImport[], turnOn: boolean): void => {

@@ -47,6 +47,15 @@ export interface QuobaInvoke {
   'tools:connect': { params: { source: AutoSourceId }; result: { installed: boolean } }
   /** Connects every source this OS supports automatically; failures are reported, not thrown. */
   'tools:connectAll': { params: void; result: AutoConnectResult[] }
+  /**
+   * Connects Gmail with an app password (installs mailcrawl and himalaya, checks the sign-in) and
+   * imports the inbox once. `syncError` is set when the sign-in worked but that first import did
+   * not finish: indexing keeps importing later.
+   */
+  'mail:connectGmail': {
+    params: { email: string; appPassword: string }
+    result: { messages: number; syncError?: string }
+  }
   'sources:pickFolder': { params: void; result: string | null }
   /** Opens a file picker for KakaoTalk export (.txt) files and imports the chosen ones. */
   'imports:kakaotalk': { params: void; result: ChatImportResult }

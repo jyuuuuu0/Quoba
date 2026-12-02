@@ -113,7 +113,7 @@ async function configure(next: Settings): Promise<void> {
   // (OpenRouter before sign-in). Drop those pins so AutoRAG picks Dazzi once the user signs in.
   const { jev: _jev, queryDecomposition: _queryDecomposition, ...raw } = lib.readRawConfigObject(configPath)
   const datasources = Object.fromEntries(
-    Object.entries(buildDatasources(next, cliPaths())).filter(([id]) => !unavailable.has(id))
+    Object.entries(buildDatasources(next, cliPaths(), dirname(autoragHome))).filter(([id]) => !unavailable.has(id))
   )
   lib.writeConfigObject(configPath, { ...raw, searchPaths, datasources })
   lite = lib.createAutoRAGLite({ env, cwd: autoragHome })

@@ -7,14 +7,37 @@ type DatasourceEntry = { type: string; description?: string; connector?: Record<
 /** CLI paths that replace a source's default command (an npm package's script on Windows). */
 export type CliPaths = Partial<Record<SourceId, string>>
 
+/** The account name Quoba gives a Gmail account in its himalaya config. */
+export const GMAIL_ACCOUNT = 'gmail'
+
+/**
+ * Where mail lives under Quoba's data folder: mailcrawl's archive, and the himalaya config the
+ * Gmail connection writes. Without a data folder mailcrawl would use `.mailcrawl` in whatever
+ * folder it was started from.
+ */
+export function mailPaths(dataDir: string): { archive: string; himalayaConfig: string } {
+  const root = join(dataDir, 'mail')
+  return { archive: join(root, 'archive'), himalayaConfig: join(root, 'himalaya.toml') }
+}
+
 function connectorFor(
   id: SourceId,
   options: SourceSettings,
-  cli: CliPaths
+  cli: CliPaths,
+  dataDir: string | undefined
 ): Record<string, unknown> | undefined {
   switch (id) {
-    case 'mail':
-      return { account: options.account ?? 'default', mailbox: 'INBOX', binaryPath: cli.mail ?? 'mailcrawl' }
+    case 'mail': {
+      const paths = dataDir === undefined ? undefined : mailPaths(dataDir)
+      return {
+        account: options.account ?? 'default',
+        mailbox: 'INBOX',
+        binaryPath: cli.mail ?? 'mailcrawl',
+        ...(paths ? { dataDir: paths.archive } : {}),
+        // A connected Gmail account reads through the config Quoba wrote for it.
+        ...(paths && options.email ? { himalayaConfig: paths.himalayaConfig } : {})
+      }
+    }
     case 'obsidian':
       return options.paths?.[0] ? { vaultPath: options.paths[0] } : undefined
     case 'github':
@@ -29,14 +52,21 @@ function connectorFor(
   }
 }
 
-/** AutoRAG `datasources` entries for every enabled, fully configured source. */
-export function buildDatasources(settings: Settings, cli: CliPaths = {}): Record<string, DatasourceEntry> {
+/**
+ * AutoRAG `datasources` entries for every enabled, fully configured source. `dataDir` is Quoba's
+ * data folder, where mail is kept.
+ */
+export function buildDatasources(
+  settings: Settings,
+  cli: CliPaths = {},
+  dataDir?: string
+): Record<string, DatasourceEntry> {
   const entries: Record<string, DatasourceEntry> = {}
   for (const source of SOURCES) {
     if (source.id === 'files') continue
     const options = settings.sources[source.id]
     if (!options?.enabled) continue
-    const connector = connectorFor(source.id, options, cli)
+    const connector = connectorFor(source.id, options, cli, dataDir)
     if (connector === undefined) continue
     entries[source.id] = {
       type: getSource(source.id).template,
