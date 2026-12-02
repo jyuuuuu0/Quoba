@@ -25,6 +25,14 @@ describe('buildDatasources', () => {
     })
   })
 
+  it('searches Discord by full text, since discrawl embeddings are off by default', () => {
+    const settings = defaultSettings('en')
+    settings.sources = { discord: { enabled: true } }
+    expect(buildDatasources(settings)).toEqual({
+      discord: { type: 'discord', connector: { defaultMode: 'fts' } }
+    })
+  })
+
   it('never puts a token value in the config', () => {
     const settings = defaultSettings('en')
     settings.sources = { github: { enabled: true, repos: ['a/b'] } }
