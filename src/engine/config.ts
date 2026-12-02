@@ -47,6 +47,11 @@ function connectorFor(
       return options.feeds?.length ? { feeds: options.feeds.map((url) => ({ url })) } : undefined
     case 'browser':
       return { semantic: true }
+    case 'discord':
+      // discrawl's embeddings are off unless the user enables [search.embeddings] themselves, and
+      // AutoRAG's default hybrid mode then fails every search that has no keyword match with
+      // "embeddings are disabled". Full-text search needs no embeddings.
+      return { defaultMode: 'fts' }
     default:
       return {}
   }
