@@ -191,7 +191,7 @@ export function registerIpc({
       .object({ email: z.email().max(320), appPassword: z.string().trim().min(1).max(200) })
       .parse(params)
     return exclusive(async () => {
-      await connectGmail(email, appPassword)
+      await connectGmail(email, appPassword, store.get().sources.mail?.email)
       // Import before the source is switched on, so AutoRAG's own sync never runs alongside it.
       let messages = 0
       let syncError: string | undefined

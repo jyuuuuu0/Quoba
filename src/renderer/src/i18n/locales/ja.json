@@ -113,6 +113,7 @@
     },
     "mail": {
       "email": "Gmail アドレス",
+      "emailPlaceholder": "you@gmail.com",
       "appPassword": "アプリ パスワード",
       "appPasswordPlaceholder": "16 文字のアプリ パスワード（OS の安全な保管場所に保存）",
       "intro": "アプリ パスワードでログインします。1 つのアプリ専用の Google パスワードで、いつでも取り消せます。作成には 2 段階認証が必要です。",

@@ -115,6 +115,7 @@
     },
     "mail": {
       "email": "Gmail address",
+      "emailPlaceholder": "you@gmail.com",
       "appPassword": "App password",
       "appPasswordPlaceholder": "16-letter app password (kept in your OS's secure storage)",
       "intro": "Sign in with an app password: Google's own password for one app, which you can revoke at any time. Your account needs 2-Step Verification for it.",

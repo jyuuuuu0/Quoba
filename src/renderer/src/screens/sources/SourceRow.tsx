@@ -31,7 +31,7 @@ function Badge({
         'inline-flex items-center gap-1.5 text-xs',
         tone === 'good' && 'text-fg-muted',
         tone === 'muted' && 'text-fg-subtle',
-        tone === 'warn' && 'text-amber-300/90'
+        tone === 'warn' && 'text-warn'
       )}
     >
       <span
@@ -40,7 +40,7 @@ function Badge({
           'size-1.5 rounded-full',
           tone === 'good' && 'bg-mint',
           tone === 'muted' && 'bg-fg-faint',
-          tone === 'warn' && 'bg-amber-300/90'
+          tone === 'warn' && 'bg-warn'
         )}
       />
       {children}

@@ -90,7 +90,7 @@ export function GmailSetup(): React.JSX.Element {
             autoComplete="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            placeholder="you@gmail.com"
+            placeholder={t('sources.mail.emailPlaceholder')}
             aria-label={t('sources.mail.email')}
           />
           <input
@@ -127,7 +127,7 @@ export function GmailSetup(): React.JSX.Element {
       )}
       {outcome.state === 'failed' && (
         <div role="alert" className="flex flex-col gap-1">
-          <p className="m-0 text-xs text-amber-300/90">{t(`sources.mail.errors.${outcome.error}`)}</p>
+          <p className="m-0 text-xs text-warn">{t(`sources.mail.errors.${outcome.error}`)}</p>
           {outcome.detail && (
             <p data-selectable className="m-0 text-xs break-words text-fg-faint">
               {outcome.detail}

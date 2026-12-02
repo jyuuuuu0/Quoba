@@ -113,6 +113,7 @@
     },
     "mail": {
       "email": "Gmail 주소",
+      "emailPlaceholder": "you@gmail.com",
       "appPassword": "앱 비밀번호",
       "appPasswordPlaceholder": "16자리 앱 비밀번호 (OS 보안 저장소에 저장돼요)",
       "intro": "앱 비밀번호로 로그인해요. 앱 하나에만 쓰는 Google 비밀번호라 언제든 취소할 수 있어요. 계정에 2단계 인증이 켜져 있어야 만들 수 있어요.",

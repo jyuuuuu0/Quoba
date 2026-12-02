@@ -238,7 +238,7 @@ export function GithubSetup(): React.JSX.Element {
               {t('sources.github.pickedCount', { count: picked.length })}
             </span>
             {saveState === 'failed' && (
-              <span role="alert" className="text-xs text-amber-300/90">
+              <span role="alert" className="text-xs text-warn">
                 {t('sources.github.saveFailed')}
               </span>
             )}

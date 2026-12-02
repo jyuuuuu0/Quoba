@@ -61,8 +61,8 @@ export function ShortcutRecorder({
 
   return (
     <span className="flex items-center gap-2">
-      {conflict && <span className="text-xs text-amber-300/90">{t('settings.shortcuts.taken')}</span>}
-      {failed && <span className="text-xs text-amber-300/90">{t('settings.shortcuts.unavailable')}</span>}
+      {conflict && <span className="text-xs text-warn">{t('settings.shortcuts.taken')}</span>}
+      {failed && <span className="text-xs text-warn">{t('settings.shortcuts.unavailable')}</span>}
       <button
         type="button"
         aria-label={t('settings.shortcuts.change', { action: label })}
