@@ -2,7 +2,7 @@
  * Engine process. Runs AutoRAG in an Electron utility process so indexing and search
  * never block the window. The main process talks to it through `EngineRequest` messages.
  */
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type {
@@ -23,7 +23,7 @@ import {
   importedChatRoot,
   narrowToSources
 } from './config'
-import { findGeneratedFolders } from './exclude'
+import { findGeneratedFolders, mergeExcludePaths } from './exclude'
 import { findCli, findExecutable, probeSource } from './probe'
 import {
   expandImportedChat,
@@ -101,13 +101,35 @@ function enabledUnavailable(): string[] {
   return settings ? Object.keys(buildDatasources(settings)).filter((id) => unavailable.has(id)) : []
 }
 
+/** Where Quoba records the `excludePaths` it wrote, to tell them from ones it did not write. */
+const ownExcludesPath = join(autoragHome, 'quoba-excludes.json')
+
+function readOwnExcludes(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(ownExcludesPath, 'utf8'))
+    return Array.isArray(parsed) ? parsed.filter((path): path is string => typeof path === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+// Counts configure calls, so one that waited on the folder walk never overwrites a later one.
+let configureGeneration = 0
+
 async function configure(next: Settings): Promise<void> {
+  const generation = ++configureGeneration
   settings = next
   const lib = await librarian()
+  const chosen = buildSearchPaths(next, importsDir)
+  // Dependency and build folders inside the chosen folders (a code project's node_modules can hold
+  // hundreds of thousands of files) are left out, so each refresh does not walk them again.
+  const found = await findGeneratedFolders(chosen)
+  // A later configure started meanwhile: it writes the config, from the newer settings.
+  if (generation !== configureGeneration) return
+  // From here on nothing waits, so reading and writing the config cannot interleave with another call.
   // With no folders chosen, point AutoRAG at an empty folder so it indexes chats and mail only.
   const emptyRoot = join(autoragHome, 'empty')
   mkdirSync(emptyRoot, { recursive: true })
-  const chosen = buildSearchPaths(next, importsDir)
   const searchPaths = chosen.length > 0 ? chosen : [emptyRoot]
   if (!existsSync(configPath)) lib.writeDefaultConfig(configPath, { searchPaths }, { env, cwd: autoragHome })
   // writeDefaultConfig pins the AI provider that was available when the file was created
@@ -115,15 +137,17 @@ async function configure(next: Settings): Promise<void> {
   const {
     jev: _jev,
     queryDecomposition: _queryDecomposition,
-    excludePaths: _excludePaths,
+    excludePaths: configured,
     ...raw
   } = lib.readRawConfigObject(configPath)
   const datasources = Object.fromEntries(
     Object.entries(buildDatasources(next, cliPaths())).filter(([id]) => !unavailable.has(id))
   )
-  // Dependency and build folders inside the chosen folders (a code project's node_modules can hold
-  // hundreds of thousands of files) are left out, so each refresh does not walk them again.
-  const excludePaths = await findGeneratedFolders(chosen)
+  const previous = readOwnExcludes()
+  const current = Array.isArray(configured)
+    ? configured.filter((path): path is string => typeof path === 'string')
+    : []
+  const excludePaths = mergeExcludePaths({ configured: current, previous, found, roots: chosen })
   lib.writeConfigObject(configPath, {
     ...raw,
     searchPaths,
@@ -131,6 +155,9 @@ async function configure(next: Settings): Promise<void> {
     // AutoRAG rejects an empty list.
     ...(excludePaths.length > 0 ? { excludePaths } : {})
   })
+  // Remember which entries are Quoba's: everything but what someone else put there.
+  const others = new Set(current.filter((path) => !previous.includes(path)))
+  writeFileSync(ownExcludesPath, JSON.stringify(excludePaths.filter((path) => !others.has(path))))
   lite = lib.createAutoRAGLite({ env, cwd: autoragHome })
   if (status.state === 'starting') setStatus({ state: 'ready' })
   // Check the CLIs once per launch, without blocking startup, so a missing one is skipped even

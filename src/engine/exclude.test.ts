@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { findGeneratedFolders } from './exclude'
+import { findGeneratedFolders, mergeExcludePaths } from './exclude'
 
 let root: string | undefined
 
@@ -37,7 +37,7 @@ describe('findGeneratedFolders', () => {
       'notes/build/plan.md',
       'notes/report.md'
     ])
-    expect(await findGeneratedFolders([dir])).toEqual(
+    expect((await findGeneratedFolders([dir])).folders).toEqual(
       [
         join(dir, 'app', 'dist'),
         join(dir, 'app', 'node_modules'),
@@ -53,10 +53,46 @@ describe('findGeneratedFolders', () => {
       '.git/node_modules/',
       'b/.cache/node_modules/'
     ])
-    expect(await findGeneratedFolders([dir])).toEqual([join(dir, 'a', 'node_modules')])
+    expect(await findGeneratedFolders([dir])).toEqual({
+      folders: [join(dir, 'a', 'node_modules')],
+      complete: true
+    })
   })
 
-  it('skips roots that cannot be read', async () => {
-    expect(await findGeneratedFolders([join(tmpdir(), 'quoba-missing-folder')])).toEqual([])
+  it('reports an incomplete walk when a folder cannot be read', async () => {
+    expect(await findGeneratedFolders([join(tmpdir(), 'quoba-missing-folder')])).toEqual({
+      folders: [],
+      complete: false
+    })
+  })
+})
+
+describe('mergeExcludePaths', () => {
+  const root = join('/home', 'me', 'Desktop')
+  const a = join(root, 'a', 'node_modules')
+  const b = join(root, 'b', 'node_modules')
+  const manual = join(root, 'archive')
+
+  it("keeps exclusions Quoba did not write and replaces Quoba's own", () => {
+    expect(
+      mergeExcludePaths({
+        configured: [manual, a],
+        previous: [a],
+        found: { folders: [b], complete: true },
+        roots: [root]
+      })
+    ).toEqual([manual, b].sort())
+  })
+
+  it("keeps last run's finds under the chosen roots when this walk was incomplete", () => {
+    const elsewhere = join('/other', 'node_modules')
+    expect(
+      mergeExcludePaths({
+        configured: [a, elsewhere],
+        previous: [a, elsewhere],
+        found: { folders: [], complete: false },
+        roots: [root]
+      })
+    ).toEqual([a])
   })
 })
