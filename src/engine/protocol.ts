@@ -13,6 +13,8 @@ import type { Settings } from '@shared/settings'
 export interface EngineMethods {
   configure: { params: { settings: Settings }; result: void }
   refresh: { params: { force?: boolean }; result: EngineStatus }
+  /** Resolves once configuring and every queued refresh have finished. */
+  idle: { params: Record<string, never>; result: void }
   status: { params: Record<string, never>; result: EngineStatus }
   search: { params: SearchRequest & { myNames: string[] }; result: SearchResponse }
   answer: { params: SearchRequest & { requestId: string }; result: void }

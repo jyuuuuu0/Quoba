@@ -113,7 +113,9 @@ async function configure(next: Settings): Promise<void> {
   // (OpenRouter before sign-in). Drop those pins so AutoRAG picks Dazzi once the user signs in.
   const { jev: _jev, queryDecomposition: _queryDecomposition, ...raw } = lib.readRawConfigObject(configPath)
   const datasources = Object.fromEntries(
-    Object.entries(buildDatasources(next, cliPaths(), dirname(autoragHome))).filter(([id]) => !unavailable.has(id))
+    Object.entries(buildDatasources(next, cliPaths(), dirname(autoragHome))).filter(
+      ([id]) => !unavailable.has(id)
+    )
   )
   lib.writeConfigObject(configPath, { ...raw, searchPaths, datasources })
   lite = lib.createAutoRAGLite({ env, cwd: autoragHome })
@@ -133,6 +135,8 @@ function requireLite(): Lite {
 
 // Refreshes run one at a time, so an earlier run cannot report `ready` while a later one indexes.
 let refreshQueue: Promise<unknown> = Promise.resolve()
+// The latest configure, so `idle` can wait for it.
+let configuring: Promise<void> = Promise.resolve()
 
 function refresh(force = false): Promise<EngineStatus> {
   const run = refreshQueue.then(() => runRefresh(force))
@@ -386,7 +390,12 @@ async function probeSources(): Promise<SourceProbe[]> {
 const handlers: {
   [M in EngineMethod]: (params: EngineMethods[M]['params']) => Promise<EngineMethods[M]['result']>
 } = {
-  configure: ({ settings: next }) => configure(next),
+  configure: ({ settings: next }) => (configuring = configure(next)),
+  idle: async () => {
+    // A refresh queued before a configure finished could still use the previous datasources.
+    await configuring.catch(() => undefined)
+    await refreshQueue
+  },
   refresh: ({ force }) => refresh(force),
   status: async () => status,
   search,

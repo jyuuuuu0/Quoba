@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process'
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app } from 'electron'
 import { GMAIL_ACCOUNT, mailPaths } from '../engine/config'
-import { gmailHimalayaConfig } from './himalaya-config'
+import { gmailHimalayaConfig, slotOf } from './himalaya-config'
 import { findCli, findExecutable } from '../engine/probe'
 import { failureReason } from './auto-connect'
 import { HIMALAYA, installedTool, installTool, runTool, toolsPath } from './tools'
@@ -104,12 +104,27 @@ const POWERSHELL = join(
 /** A PowerShell single-quoted string. */
 const psQuote = (value: string): string => `'${value.replaceAll("'", "''")}'`
 
-/** Where a password waits until Gmail accepts it, and where the one in use is kept. */
-type Slot = 'pending' | 'active'
+/**
+ * Two places for a password, used in turn: a new one is always written to the slot the connection
+ * is not using, and the config switches to it only once Gmail accepts it. The password in use is
+ * never overwritten, so no failure part-way leaves the connection with a password it was not
+ * checked with.
+ */
+type Slot = 'a' | 'b'
+
+const otherSlot = (slot: Slot): Slot => (slot === 'a' ? 'b' : 'a')
 
 /** The Windows file holding a slot's DPAPI-encrypted password. */
-const passwordFile = (root: string, slot: Slot): string =>
-  join(root, slot === 'active' ? 'gmail-password.bin' : 'gmail-password.pending.bin')
+const passwordFile = (root: string, slot: Slot): string => join(root, `gmail-password.${slot}.bin`)
+
+/** The slot the himalaya config in use reads its password from, if there is one. */
+function activeSlot(himalayaConfig: string): Slot | undefined {
+  try {
+    return slotOf(readFileSync(himalayaConfig, 'utf8'))
+  } catch {
+    return undefined
+  }
+}
 
 /**
  * Stores the app password in the OS's own secret store under `slot` and returns the command that
@@ -154,16 +169,16 @@ async function storePassword(password: string, root: string, slot: Slot): Promis
   return ['secret-tool', 'lookup', 'service', SECRET_SERVICE, 'account', slot]
 }
 
-/** Removes the waiting password; it is only ever a copy of one being tried. */
-async function clearPending(root: string): Promise<void> {
+/** Removes a slot's password. Best effort: a leftover is cleared again before the slot is reused. */
+async function clearSlot(root: string, slot: Slot): Promise<void> {
   if (process.platform === 'win32') {
-    rmSync(passwordFile(root, 'pending'), { force: true })
+    rmSync(passwordFile(root, slot), { force: true })
     return
   }
   const [command, args] =
     process.platform === 'darwin'
-      ? ['/usr/bin/security', ['delete-generic-password', '-s', SECRET_SERVICE, '-a', 'pending']]
-      : ['secret-tool', ['clear', 'service', SECRET_SERVICE, 'account', 'pending']]
+      ? ['/usr/bin/security', ['delete-generic-password', '-s', SECRET_SERVICE, '-a', slot]]
+      : ['secret-tool', ['clear', 'service', SECRET_SERVICE, 'account', slot]]
   await run(command as string, args as string[], { timeoutMs: LOGIN_TIMEOUT_MS }).catch(() => undefined)
 }
 
@@ -178,30 +193,29 @@ function writeAtomic(path: string, content: string): void {
 const APP_PASSWORD = /^[A-Za-z0-9]{8,64}$/
 
 /**
- * Connects a Gmail account with an app password: installs mailcrawl and himalaya when needed and
- * checks that Gmail accepts the sign-in with a trial config and password. Only then do they replace
- * the ones in use, so a failed attempt leaves an earlier connection working as it was. When the
- * address changed, the previous account's archived mail is removed. Throws
- * `gmail-login-failed: <reason>` when Gmail refuses, and `mail-needs-node` when mailcrawl is missing
- * and npm cannot install it.
+ * Connects a Gmail account with an app password: installs mailcrawl and himalaya when needed,
+ * stores the password in the slot not in use and checks that Gmail accepts it with a trial config.
+ * Only then does the config in use switch to it (one rename), so a failed or interrupted attempt
+ * leaves an earlier connection as it was. Throws `gmail-login-failed: <reason>` when Gmail refuses,
+ * and `mail-needs-node` when mailcrawl is missing and npm cannot install it.
  */
-export async function connectGmail(
-  email: string,
-  appPassword: string,
-  previousEmail?: string
-): Promise<void> {
+export async function connectGmail(email: string, appPassword: string): Promise<void> {
   // Google shows app passwords in groups of four; the spaces are not part of it.
   const password = appPassword.replace(/\s+/g, '')
   if (!APP_PASSWORD.test(password)) throw new Error('gmail-login-failed: not an app password')
-  const { archive, himalayaConfig } = mailPaths(app.getPath('userData'))
+  const { himalayaConfig } = mailPaths(app.getPath('userData'))
   const root = dirname(himalayaConfig)
   mkdirSync(root, { recursive: true })
   await ensureMailcrawl(toolsEnv())
   if (!installedTool(HIMALAYA)) await installTool(HIMALAYA)
 
-  const trialConfig = join(root, 'himalaya.pending.toml')
+  const active = activeSlot(himalayaConfig)
+  const slot = active ? otherSlot(active) : 'a'
+  // Whatever an interrupted attempt left in this slot is not in use: start clean.
+  await clearSlot(root, slot)
+  const trialConfig = join(root, 'himalaya.trial.toml')
   try {
-    writeAtomic(trialConfig, gmailHimalayaConfig(email, await storePassword(password, root, 'pending')))
+    writeAtomic(trialConfig, gmailHimalayaConfig(email, await storePassword(password, root, slot), slot))
     await runTool(
       HIMALAYA,
       ['-c', trialConfig, '-a', GMAIL_ACCOUNT, 'envelope', 'list', '--page-size', '1', '--json'],
@@ -210,16 +224,35 @@ export async function connectGmail(
       // Only the message crosses IPC: keep himalaya's reason in it for the screen to show.
       throw new Error(`gmail-login-failed: ${failureReason(error)}`, { cause: error })
     })
-  } finally {
+    // Accepted: the checked config becomes the one in use, in one step.
+    renameSync(trialConfig, himalayaConfig)
+  } catch (error) {
     rmSync(trialConfig, { force: true })
-    await clearPending(root)
+    await clearSlot(root, slot)
+    throw error
   }
+  if (active) await clearSlot(root, active)
+}
 
-  // Accepted: this password and config become the ones in use.
-  writeAtomic(himalayaConfig, gmailHimalayaConfig(email, await storePassword(password, root, 'active')))
-  // Another account's mail would otherwise stay searchable under this one.
-  if (previousEmail && previousEmail.toLowerCase() !== email.toLowerCase()) {
+/** The file naming the account whose mail the archive holds. */
+const ownerFile = (archive: string): string => join(dirname(archive), 'archive-owner')
+
+/**
+ * Makes the archive hold only `email`'s mail: one written for another account (or for one nobody
+ * recorded) is removed before importing. Call it only while no mailcrawl run uses the archive.
+ */
+export function claimArchive(email: string): void {
+  const { archive } = mailPaths(app.getPath('userData'))
+  let owner: string | undefined
+  try {
+    owner = readFileSync(ownerFile(archive), 'utf8').trim()
+  } catch {
+    owner = undefined
+  }
+  if (owner?.toLowerCase() !== email.toLowerCase()) {
     rmSync(archive, { recursive: true, force: true })
+    mkdirSync(dirname(archive), { recursive: true })
+    writeAtomic(ownerFile(archive), email)
   }
 }
 

@@ -12,7 +12,7 @@ import { importKakaoFiles, removeImport } from './chat-import'
 import type { EngineClient } from './engine'
 import { describeAccount, ghCliToken } from './github'
 import { connectSource, failureReason } from './auto-connect'
-import { connectGmail, syncGmail } from './mail'
+import { claimArchive, connectGmail, syncGmail } from './mail'
 import type { PromiseStore } from './promise-store'
 import type { Secrets } from './secrets'
 import type { SettingsStore } from './settings-store'
@@ -191,15 +191,25 @@ export function registerIpc({
       .object({ email: z.email().max(320), appPassword: z.string().trim().min(1).max(200) })
       .parse(params)
     return exclusive(async () => {
-      await connectGmail(email, appPassword, store.get().sources.mail?.email)
-      // Import before the source is switched on, so AutoRAG's own sync never runs alongside it.
+      await connectGmail(email, appPassword)
+      // AutoRAG's own mail sync must not run while the archive is claimed and imported: switch mail
+      // off, and wait until the engine has adopted that and finished any indexing already running.
+      const before = store.get()
+      if (before.sources.mail?.enabled) {
+        const off = store.update({ sources: { mail: { ...before.sources.mail, enabled: false } } })
+        broadcast('settings:changed', off)
+        await engine.request('configure', { settings: off })
+      }
+      await engine.request('idle', {})
       let messages = 0
       let syncError: string | undefined
       try {
+        claimArchive(email)
         messages = await syncGmail()
       } catch (error) {
         syncError = failureReason(error)
       }
+      // The sign-in was checked, so the account is connected even if the first import did not finish.
       const previous = store.get()
       const next = store.update({
         sources: { mail: { ...previous.sources.mail, enabled: true, account: GMAIL_ACCOUNT, email } }
