@@ -12,7 +12,7 @@ import { importKakaoFiles, removeImport } from './chat-import'
 import type { EngineClient } from './engine'
 import { describeAccount, ghCliToken } from './github'
 import { connectSource, failureReason } from './auto-connect'
-import { claimArchive, syncGmail, verifyGmail } from './mail'
+import { archiveOwnedBy, claimArchive, syncGmail, verifyGmail } from './mail'
 import type { PromiseStore } from './promise-store'
 import type { Secrets } from './secrets'
 import type { SettingsStore } from './settings-store'
@@ -104,8 +104,13 @@ export function registerIpc({
     if (mail) {
       // Only connecting Gmail decides which address the managed config and archive belong to.
       mail.email = previous.sources.mail?.email
-      // Switching mail on mid-import would let AutoRAG read the archive while it is written.
-      if (importingMail) mail.enabled = false
+      // Switching mail on mid-import would let AutoRAG read the archive while it is written, and
+      // switching it on for a Gmail account whose archive was never claimed could index another
+      // account's mail: it stays off until connecting Gmail claims the archive.
+      const gmail = mail.email
+      if (importingMail || (mail.enabled && gmail !== undefined && !archiveOwnedBy(gmail))) {
+        mail.enabled = false
+      }
     }
     // Register first, so a shortcut another app owns is never saved as if it worked.
     if (patch.globalShortcut !== undefined && !registerGlobalShortcut(patch.globalShortcut)) {
@@ -207,12 +212,12 @@ export function registerIpc({
       try {
         // Nothing may read the mail config or archive while they change: switch mail off, and wait
         // until the engine has adopted that and finished any indexing already running.
+        // Configure even when mail is already saved off: an earlier configure may have failed and
+        // left the engine with mail on.
         const before = store.get()
-        if (wasOn) {
-          const off = store.update({ sources: { mail: { ...before.sources.mail, enabled: false } } })
-          broadcast('settings:changed', off)
-          await engine.request('configure', { settings: off })
-        }
+        const off = store.update({ sources: { mail: { ...before.sources.mail, enabled: false } } })
+        if (wasOn) broadcast('settings:changed', off)
+        await engine.request('configure', { settings: off })
         await engine.request('idle', {})
         await verified.activate()
         activated = true

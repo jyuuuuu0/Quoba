@@ -169,10 +169,17 @@ async function storePassword(password: string, root: string, slot: Slot): Promis
   return ['secret-tool', 'lookup', 'service', SECRET_SERVICE, 'account', slot]
 }
 
-/** Removes a slot's password. Best effort: a leftover is cleared again before the slot is reused. */
+/**
+ * Removes a slot's password. Best effort, and never throws: a leftover is not read by the config
+ * in use, and is cleared again before the slot is reused.
+ */
 async function clearSlot(root: string, slot: Slot): Promise<void> {
   if (process.platform === 'win32') {
-    rmSync(passwordFile(root, slot), { force: true })
+    try {
+      rmSync(passwordFile(root, slot), { force: true })
+    } catch {
+      // Locked or gone: left for the next use of this slot.
+    }
     return
   }
   const [command, args] =
@@ -239,6 +246,8 @@ export async function verifyGmail(email: string, appPassword: string): Promise<V
   }
   return {
     activate: async () => {
+      // The rename is the switch: once it is done the new slot is in use, and nothing after it may
+      // fail the activation (clearSlot does not throw).
       renameSync(trialConfig, himalayaConfig)
       if (active) await clearSlot(root, active)
     },
@@ -252,19 +261,23 @@ export async function verifyGmail(email: string, appPassword: string): Promise<V
 /** The file naming the account whose mail the archive holds. */
 const ownerFile = (archive: string): string => join(dirname(archive), 'archive-owner')
 
+/** Whether the archive is recorded as holding `email`'s mail, so mail may be indexed for it. */
+export function archiveOwnedBy(email: string): boolean {
+  const { archive } = mailPaths(app.getPath('userData'))
+  try {
+    return readFileSync(ownerFile(archive), 'utf8').trim().toLowerCase() === email.toLowerCase()
+  } catch {
+    return false
+  }
+}
+
 /**
  * Makes the archive hold only `email`'s mail: one written for another account (or for one nobody
  * recorded) is removed before importing. Call it only while no mailcrawl run uses the archive.
  */
 export function claimArchive(email: string): void {
   const { archive } = mailPaths(app.getPath('userData'))
-  let owner: string | undefined
-  try {
-    owner = readFileSync(ownerFile(archive), 'utf8').trim()
-  } catch {
-    owner = undefined
-  }
-  if (owner?.toLowerCase() !== email.toLowerCase()) {
+  if (!archiveOwnedBy(email)) {
     rmSync(archive, { recursive: true, force: true })
     mkdirSync(dirname(archive), { recursive: true })
     writeAtomic(ownerFile(archive), email)
