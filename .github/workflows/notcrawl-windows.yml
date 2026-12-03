@@ -11,12 +11,17 @@ on:
   push:
     tags: ['notcrawl-*']
 
-permissions:
-  contents: write
+# Nothing may write by default: only the publish job below gets contents: write, and it runs no
+# upstream code, so a problem in the build cannot touch this repository.
+permissions: {}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Read the version from the tag
         id: version
@@ -46,10 +51,26 @@ jobs:
             (cd "../stage/$name" && zip -q "../../dist/$name.zip" notcrawl.exe README.md LICENSE)
           done
           cd ../dist && sha256sum *.zip > sha256sums.txt && cat sha256sums.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notcrawl-windows
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: notcrawl-windows
+          path: dist
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
