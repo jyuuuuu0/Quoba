@@ -22,6 +22,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.source.outputs.commit }}
     steps:
       - name: Read the version from the tag
         id: version
@@ -35,6 +36,13 @@ jobs:
         with:
           go-version-file: notcrawl/go.mod
           cache: false
+      - name: Record the upstream commit being built
+        id: source
+        working-directory: notcrawl
+        run: |
+          commit=$(git rev-parse HEAD)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "Building openclaw/notcrawl at $commit"
       - name: Build for Windows (same flags as upstream's GoReleaser config)
         working-directory: notcrawl
         env:
@@ -71,9 +79,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
+          COMMIT: ${{ needs.build.outputs.commit }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "notcrawl ${VERSION} for Windows" \
-            --notes "Windows build of [openclaw/notcrawl v${VERSION}](https://github.com/openclaw/notcrawl/releases/tag/v${VERSION}), built unchanged from that tag by \`.github/workflows/notcrawl-windows.yml\`. MIT, Copyright (c) 2026 Vincent Koc (LICENSE in each archive). Quoba downloads these for its Notion source." \
+            --notes "Windows build of [openclaw/notcrawl v${VERSION}](https://github.com/openclaw/notcrawl/releases/tag/v${VERSION}), built unchanged from that tag (commit ${COMMIT}) by \`.github/workflows/notcrawl-windows.yml\`. MIT, Copyright (c) 2026 Vincent Koc (LICENSE in each archive). Quoba downloads these for its Notion source." \
             --latest=false

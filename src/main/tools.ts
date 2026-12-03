@@ -210,7 +210,8 @@ export async function installTool(tool: ToolRelease): Promise<string> {
     const target = join(toolsBinDir(), exe(tool.name))
     // Copy beside the target, then rename: an interrupted install never leaves a partial file
     // where the next connect would take it for an installed tool.
-    const partial = `${target}.partial`
+    // Named per process, so two Quoba instances sharing the folder never rename each other's copy.
+    const partial = `${target}.${process.pid}.partial`
     copyFileSync(binary, partial)
     if (process.platform !== 'win32') chmodSync(partial, 0o755)
     renameSync(partial, target)
