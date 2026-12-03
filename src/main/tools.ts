@@ -212,9 +212,14 @@ export async function installTool(tool: ToolRelease): Promise<string> {
     // where the next connect would take it for an installed tool.
     // Named per process, so two Quoba instances sharing the folder never rename each other's copy.
     const partial = `${target}.${process.pid}.partial`
-    copyFileSync(binary, partial)
-    if (process.platform !== 'win32') chmodSync(partial, 0o755)
-    renameSync(partial, target)
+    try {
+      copyFileSync(binary, partial)
+      if (process.platform !== 'win32') chmodSync(partial, 0o755)
+      renameSync(partial, target)
+    } catch (error) {
+      rmSync(partial, { force: true })
+      throw error
+    }
     // The MIT license asks that its notice travel with every copy: keep it beside the tool.
     const license = findFile(extracted, 'LICENSE') ?? findFile(extracted, 'LICENSE.md')
     if (license) {
