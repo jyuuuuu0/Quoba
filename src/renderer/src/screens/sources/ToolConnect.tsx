@@ -56,7 +56,7 @@ export function ToolConnect({
       </div>
       {state === 'failed' && (
         <div role="alert" className="flex flex-col gap-1">
-          <p className="m-0 text-xs text-amber-300/90">{t('sources.auto.failed', { app })}</p>
+          <p className="m-0 text-xs text-warn">{t('sources.auto.failed', { app })}</p>
           {detail && (
             <p data-selectable className="m-0 text-xs break-words text-fg-faint">
               {detail}
