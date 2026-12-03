@@ -7,6 +7,9 @@ import { Secrets } from './secrets'
 import { SettingsStore } from './settings-store'
 import { applyGlobalShortcut, applySystemSettings, setWindowFactory } from './system'
 
+/** How often the connected apps are checked for new messages while Quoba runs. */
+const SOURCE_SYNC_INTERVAL_MS = 5 * 60_000
+
 let mainWindow: BrowserWindow | undefined
 
 function createMainWindow(): BrowserWindow {
@@ -88,6 +91,11 @@ app.whenReady().then(async () => {
     // The engine reports its own status; the window stays usable and settings can retry.
     console.error('Engine configuration failed', error)
   }
+  // New chat messages and mail arrive all the time: fetch them every few minutes while Quoba runs.
+  setInterval(() => {
+    if (!store.get().onboarded) return
+    engine.request('syncSources', {}).catch((error: unknown) => console.error('Source sync failed', error))
+  }, SOURCE_SYNC_INTERVAL_MS)
 })
 
 app.on('window-all-closed', () => {

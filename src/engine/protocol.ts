@@ -13,6 +13,11 @@ import type { Settings } from '@shared/settings'
 export interface EngineMethods {
   configure: { params: { settings: Settings }; result: void }
   refresh: { params: { force?: boolean }; result: EngineStatus }
+  /**
+   * Fetches new messages from the connected apps (Discord, mail, Notion, GitHub) without walking
+   * the chosen folders. Quiet: it does not show as indexing. Skipped while another refresh runs.
+   */
+  syncSources: { params: Record<string, never>; result: void }
   /** Resolves once configuring and every queued refresh have finished. */
   idle: { params: Record<string, never>; result: void }
   status: { params: Record<string, never>; result: EngineStatus }

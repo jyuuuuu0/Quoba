@@ -216,9 +216,32 @@ let refreshQueue: Promise<unknown> = Promise.resolve()
 // The latest configure, so `idle` can wait for it.
 let configuring: Promise<void> = Promise.resolve()
 
+// Refreshes queued or running, so a background sync never piles up behind (or onto) another one.
+let refreshesPending = 0
+
 function refresh(force = false): Promise<EngineStatus> {
-  const run = refreshQueue.then(() => runRefresh(force))
+  refreshesPending += 1
+  const run = refreshQueue.then(() => runRefresh(force)).finally(() => (refreshesPending -= 1))
   refreshQueue = run.catch(() => undefined)
+  return run
+}
+
+/**
+ * Fetches what the connected apps have that is new, without the folder walk and parse a full
+ * refresh does. The screen keeps its status: it runs every few minutes and should go unnoticed.
+ */
+function syncSources(): Promise<void> {
+  if (refreshesPending > 0 || !lite || !settings || Object.keys(buildDatasources(settings)).length === 0) {
+    return Promise.resolve()
+  }
+  const runtime = lite
+  refreshesPending += 1
+  const run = refreshQueue
+    .then(() => runtime.refresh(false, { methods: ['datasources'] }))
+    .then(() => undefined)
+    .catch((error: unknown) => console.error('Background source sync failed', error))
+    .finally(() => (refreshesPending -= 1))
+  refreshQueue = run
   return run
 }
 
@@ -475,6 +498,7 @@ const handlers: {
     await refreshQueue
   },
   refresh: ({ force }) => refresh(force),
+  syncSources: () => syncSources(),
   status: async () => status,
   search,
   answer: async (params) => {
