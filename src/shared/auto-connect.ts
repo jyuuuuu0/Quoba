@@ -10,7 +10,7 @@ export const AUTO_PLATFORMS: Record<AutoSourceId, readonly string[]> = {
   discord: ['win32', 'darwin', 'linux'],
   telegram: ['win32', 'darwin', 'linux'],
   slack: ['darwin', 'linux'],
-  notion: ['darwin', 'linux']
+  notion: ['win32', 'darwin', 'linux']
 }
 
 export function isAutoSource(id: string): id is AutoSourceId {

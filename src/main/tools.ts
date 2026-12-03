@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  renameSync,
   rmSync,
   writeFileSync
 } from 'node:fs'
@@ -32,6 +33,25 @@ export interface ToolRelease {
   /** Operating systems the project publishes builds for. */
   platforms: readonly NodeJS.Platform[]
   /**
+   * Where Quoba publishes its own build for an OS the project ships none for: a release of this
+   * repository with the same archive names and checksum file (see .github/workflows).
+   */
+  builds?: Partial<
+    Record<
+      NodeJS.Platform,
+      {
+        repo: string
+        tag: string
+        /**
+         * Each archive's SHA-256 by CPU, pinned here when the build was published. The release's
+         * checksum file alone would let whoever can edit that release swap archive and checksum
+         * together; this way a changed archive is refused.
+         */
+        sha256: Partial<Record<string, string>>
+      }
+    >
+  >
+  /**
    * For a project that publishes no checksum file: each archive and its SHA-256, pinned here from
    * the release's asset digests and keyed `<platform>-<arch>` as Node names them.
    */
@@ -56,7 +76,7 @@ export const TELECRAWL: ToolRelease = {
   platforms: EVERY_OS
 }
 
-// No Windows builds are published for these two yet (see #41).
+// No Windows build is published for slacrawl (see #41).
 export const SLACRAWL: ToolRelease = {
   name: 'slacrawl',
   version: '0.12.0',
@@ -71,7 +91,19 @@ export const NOTCRAWL: ToolRelease = {
   version: '0.6.13',
   repo: 'openclaw/notcrawl',
   checksums: ['sha256sums.txt'],
-  platforms: ['darwin', 'linux']
+  platforms: EVERY_OS,
+  // notcrawl's code reads Notion's Windows cache, but it publishes no Windows build: Quoba builds
+  // the same tag unchanged (.github/workflows/notcrawl-windows.yml).
+  builds: {
+    win32: {
+      repo: 'jyuuuuu0/Quoba',
+      tag: 'notcrawl-0.6.13',
+      sha256: {
+        amd64: '909156e8989a49be3b0a2e829b529da1f5d00341c42452587d90ddee69997eca',
+        arm64: 'd4aa25da86a25714b3dcf0482e54d33fb06d76ae944741c90421369fe113a5f9'
+      }
+    }
+  }
 }
 
 /**
@@ -189,13 +221,26 @@ export async function installTool(tool: ToolRelease): Promise<string> {
   if (!tool.platforms.includes(process.platform)) {
     throw new Error(`${tool.name} has no release for ${process.platform}`)
   }
-  const base = `https://github.com/${tool.repo}/releases/download/v${tool.version}`
-  const picked = tool.pinned
-    ? tool.pinned[`${process.platform}-${process.arch}`]
-    : await (async () => {
-        const { os, arch } = releaseTarget()
-        return pickArchive((await downloadChecksums(base, tool.checksums)).toString('utf8'), tool, os, arch)
-      })()
+  const own = tool.builds?.[process.platform]
+  const base = own
+    ? `https://github.com/${own.repo}/releases/download/${own.tag}`
+    : `https://github.com/${tool.repo}/releases/download/v${tool.version}`
+  const pinned = tool.pinned?.[`${process.platform}-${process.arch}`]
+  const picked =
+    pinned ??
+    (await (async () => {
+      const { os, arch } = releaseTarget()
+      const fromList = pickArchive(
+        (await downloadChecksums(base, tool.checksums)).toString('utf8'),
+        tool,
+        os,
+        arch
+      )
+      if (fromList && own && own.sha256[arch] !== fromList.sha256) {
+        throw new Error(`Checksum for ${fromList.archive} does not match the one Quoba published`)
+      }
+      return fromList
+    })())
   if (!picked)
     throw new Error(`${tool.name} ${tool.version} has no release for ${process.platform}/${process.arch}`)
   const { archive } = picked
@@ -214,8 +259,18 @@ export async function installTool(tool: ToolRelease): Promise<string> {
     if (!binary) throw new Error(`${exe(tool.name)} not found in ${archive}`)
     mkdirSync(toolsBinDir(), { recursive: true })
     const target = join(toolsBinDir(), exe(tool.name))
-    copyFileSync(binary, target)
-    if (process.platform !== 'win32') chmodSync(target, 0o755)
+    // Copy beside the target, then rename: an interrupted install never leaves a partial file
+    // where the next connect would take it for an installed tool.
+    // Named per process, so two Quoba instances sharing the folder never rename each other's copy.
+    const partial = `${target}.${process.pid}.partial`
+    try {
+      copyFileSync(binary, partial)
+      if (process.platform !== 'win32') chmodSync(partial, 0o755)
+      renameSync(partial, target)
+    } catch (error) {
+      rmSync(partial, { force: true })
+      throw error
+    }
     // The MIT license asks that its notice travel with every copy: keep it beside the tool.
     const license = findFile(extracted, 'LICENSE') ?? findFile(extracted, 'LICENSE.md')
     if (license) {

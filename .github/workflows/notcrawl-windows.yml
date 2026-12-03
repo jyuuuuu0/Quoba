@@ -1,0 +1,88 @@
+name: notcrawl Windows build
+
+# notcrawl publishes no Windows release, though its code supports Windows (Notion's cache in
+# %APPDATA%\Notion). This builds the upstream tag for Windows, unchanged, and publishes it as a
+# release of this repository, which Quoba downloads and checks against sha256sums.txt.
+# Push a tag `notcrawl-<version>` (for example notcrawl-0.6.13) to build that version, then copy
+# the printed SHA-256 sums into NOTCRAWL.builds.win32 in src/main/tools.ts: Quoba refuses archives
+# whose hash differs from the pinned one. A release is never replaced: to rebuild, use a new tag.
+
+on:
+  push:
+    tags: ['notcrawl-*']
+
+# Nothing may write by default: only the publish job below gets contents: write, and it runs no
+# upstream code, so a problem in the build cannot touch this repository.
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.source.outputs.commit }}
+    steps:
+      - name: Read the version from the tag
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#notcrawl-}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: openclaw/notcrawl
+          ref: v${{ steps.version.outputs.version }}
+          path: notcrawl
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: notcrawl/go.mod
+          cache: false
+      - name: Record the upstream commit being built
+        id: source
+        working-directory: notcrawl
+        run: |
+          commit=$(git rev-parse HEAD)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "Building openclaw/notcrawl at $commit"
+      - name: Build for Windows (same flags as upstream's GoReleaser config)
+        working-directory: notcrawl
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p ../dist
+          for arch in amd64 arm64; do
+            name="notcrawl_${VERSION}_windows_${arch}"
+            mkdir -p "../stage/$name"
+            CGO_ENABLED=0 GOOS=windows GOARCH="$arch" go build -trimpath \
+              -ldflags "-s -w -X main.version=${VERSION}" \
+              -o "../stage/$name/notcrawl.exe" ./cmd/notcrawl
+            cp README.md LICENSE "../stage/$name/"
+            (cd "../stage/$name" && zip -q "../../dist/$name.zip" notcrawl.exe README.md LICENSE)
+          done
+          cd ../dist && sha256sum *.zip > sha256sums.txt && cat sha256sums.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notcrawl-windows
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: notcrawl-windows
+          path: dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "notcrawl ${VERSION} for Windows" \
+            --notes "Windows build of [openclaw/notcrawl v${VERSION}](https://github.com/openclaw/notcrawl/releases/tag/v${VERSION}), built unchanged from that tag (commit ${COMMIT}) by \`.github/workflows/notcrawl-windows.yml\`. MIT, Copyright (c) 2026 Vincent Koc (LICENSE in each archive). Quoba downloads these for its Notion source." \
+            --latest=false
