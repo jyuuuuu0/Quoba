@@ -115,17 +115,41 @@ function readOwnExcludes(): string[] {
 
 // Counts configure calls, so one that waited on the folder walk never overwrites a later one.
 let configureGeneration = 0
+// The newest configure: an older call that was overtaken resolves only once this one has.
+let latestConfigure: Promise<void> = Promise.resolve()
 
-async function configure(next: Settings): Promise<void> {
-  const generation = ++configureGeneration
+function configure(next: Settings): Promise<void> {
+  const run = configureOnce(next, ++configureGeneration)
+  latestConfigure = run
+  return run
+}
+
+/** How long a folder walk's result is reused for the same chosen folders. */
+const EXCLUDE_SCAN_TTL_MS = 5 * 60_000
+let lastScan: { key: string; at: number; found: Awaited<ReturnType<typeof findGeneratedFolders>> } | undefined
+
+/**
+ * Dependency and build folders inside the chosen folders (a code project's node_modules can hold
+ * hundreds of thousands of files), so each refresh does not walk them again. Settings changes
+ * that leave the chosen folders as they were (a shortcut, a switch) reuse a recent walk.
+ */
+async function generatedFolders(chosen: string[]): ReturnType<typeof findGeneratedFolders> {
+  const key = JSON.stringify(chosen)
+  if (lastScan && lastScan.key === key && Date.now() - lastScan.at < EXCLUDE_SCAN_TTL_MS)
+    return lastScan.found
+  const found = await findGeneratedFolders(chosen)
+  if (found.complete) lastScan = { key, at: Date.now(), found }
+  return found
+}
+
+async function configureOnce(next: Settings, generation: number): Promise<void> {
   settings = next
   const lib = await librarian()
   const chosen = buildSearchPaths(next, importsDir)
-  // Dependency and build folders inside the chosen folders (a code project's node_modules can hold
-  // hundreds of thousands of files) are left out, so each refresh does not walk them again.
-  const found = await findGeneratedFolders(chosen)
-  // A later configure started meanwhile: it writes the config, from the newer settings.
-  if (generation !== configureGeneration) return
+  const found = await generatedFolders(chosen)
+  // A later configure started meanwhile: it writes the config from the newer settings. Resolve
+  // with it, so whoever waits on this call sees the engine configured.
+  if (generation !== configureGeneration) return latestConfigure
   // From here on nothing waits, so reading and writing the config cannot interleave with another call.
   // With no folders chosen, point AutoRAG at an empty folder so it indexes chats and mail only.
   const emptyRoot = join(autoragHome, 'empty')
@@ -148,6 +172,12 @@ async function configure(next: Settings): Promise<void> {
     ? configured.filter((path): path is string => typeof path === 'string')
     : []
   const excludePaths = mergeExcludePaths({ configured: current, previous, found, roots: chosen })
+  // Which entries are Quoba's: everything but what someone else put there. Recorded before the
+  // config is written, together with last run's, so a failure between the two writes never makes
+  // Quoba's own entries look like someone else's on the next run.
+  const others = new Set(current.filter((path) => !previous.includes(path)))
+  const own = excludePaths.filter((path) => !others.has(path))
+  writeFileSync(ownExcludesPath, JSON.stringify([...new Set([...previous, ...own])]))
   lib.writeConfigObject(configPath, {
     ...raw,
     searchPaths,
@@ -155,9 +185,7 @@ async function configure(next: Settings): Promise<void> {
     // AutoRAG rejects an empty list.
     ...(excludePaths.length > 0 ? { excludePaths } : {})
   })
-  // Remember which entries are Quoba's: everything but what someone else put there.
-  const others = new Set(current.filter((path) => !previous.includes(path)))
-  writeFileSync(ownExcludesPath, JSON.stringify(excludePaths.filter((path) => !others.has(path))))
+  writeFileSync(ownExcludesPath, JSON.stringify(own))
   lite = lib.createAutoRAGLite({ env, cwd: autoragHome })
   if (status.state === 'starting') setStatus({ state: 'ready' })
   // Check the CLIs once per launch, without blocking startup, so a missing one is skipped even
