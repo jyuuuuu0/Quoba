@@ -2,7 +2,7 @@
  * Engine process. Runs AutoRAG in an Electron utility process so indexing and search
  * never block the window. The main process talks to it through `EngineRequest` messages.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type {
@@ -104,6 +104,13 @@ function enabledUnavailable(): string[] {
 /** Where Quoba records the `excludePaths` it wrote, to tell them from ones it did not write. */
 const ownExcludesPath = join(autoragHome, 'quoba-excludes.json')
 
+/** Replaces the record in one rename, so an interrupted write never leaves it truncated. */
+function writeOwnExcludes(paths: readonly string[]): void {
+  const partial = `${ownExcludesPath}.partial`
+  writeFileSync(partial, JSON.stringify(paths))
+  renameSync(partial, ownExcludesPath)
+}
+
 function readOwnExcludes(): string[] {
   try {
     const parsed: unknown = JSON.parse(readFileSync(ownExcludesPath, 'utf8'))
@@ -175,9 +182,10 @@ async function configureOnce(next: Settings, generation: number): Promise<void> 
   // Which entries are Quoba's: everything but what someone else put there. Recorded before the
   // config is written, together with last run's, so a failure between the two writes never makes
   // Quoba's own entries look like someone else's on the next run.
-  const others = new Set(current.filter((path) => !previous.includes(path)))
+  const previousSet = new Set(previous)
+  const others = new Set(current.filter((path) => !previousSet.has(path)))
   const own = excludePaths.filter((path) => !others.has(path))
-  writeFileSync(ownExcludesPath, JSON.stringify([...new Set([...previous, ...own])]))
+  writeOwnExcludes([...new Set([...previous, ...own])])
   lib.writeConfigObject(configPath, {
     ...raw,
     searchPaths,
@@ -185,7 +193,7 @@ async function configureOnce(next: Settings, generation: number): Promise<void> 
     // AutoRAG rejects an empty list.
     ...(excludePaths.length > 0 ? { excludePaths } : {})
   })
-  writeFileSync(ownExcludesPath, JSON.stringify(own))
+  writeOwnExcludes(own)
   lite = lib.createAutoRAGLite({ env, cwd: autoragHome })
   if (status.state === 'starting') setStatus({ state: 'ready' })
   // Check the CLIs once per launch, without blocking startup, so a missing one is skipped even
