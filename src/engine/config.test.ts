@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { defaultSettings } from '@shared/settings'
-import { buildDatasources, buildSearchPaths, narrowToSources } from './config'
+import { buildDatasources, buildSearchPaths, isInsideFolders, narrowToSources } from './config'
 
 describe('buildDatasources', () => {
   it('writes only enabled, fully configured sources with their AutoRAG template', () => {
@@ -112,5 +112,18 @@ describe('imported chats', () => {
     expect(narrowToSources(config, ['kakaotalk'], '/empty', '/chats').searchPaths).toEqual(['/chats'])
     expect(narrowToSources(config, ['files'], '/empty', '/chats').searchPaths).toEqual(['/docs'])
     expect(narrowToSources(config, ['discord'], '/empty', '/chats').searchPaths).toEqual(['/empty'])
+  })
+})
+
+describe('isInsideFolders', () => {
+  const docs = join(process.cwd(), 'docs')
+  it('keeps files inside a searched folder only', () => {
+    expect(isInsideFolders(join(docs, 'a', 'b.md'), [docs])).toBe(true)
+    expect(isInsideFolders(join(process.cwd(), 'downloads', 'b.md'), [docs])).toBe(false)
+    expect(isInsideFolders(join(docs, 'b.md'), [])).toBe(false)
+    expect(isInsideFolders(`${docs}-old${join('/', 'b.md')}`, [docs])).toBe(false)
+  })
+  it('never keeps a location that is not a path', () => {
+    expect(isInsideFolders('files/Downloads/b.md', [docs])).toBe(false)
   })
 })

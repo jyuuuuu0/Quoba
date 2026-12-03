@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import type { Settings, SourceSettings } from '@shared/settings'
 import { getSource, SOURCES, type SourceId } from '@shared/sources'
 
@@ -121,4 +121,17 @@ export function narrowToSources<
     searchPaths: searchPaths.length > 0 ? searchPaths : [emptyRoot],
     datasources
   }
+}
+
+/**
+ * Whether a file result lies inside one of the folders searched now. AutoRAG keeps its copies of
+ * folders it no longer searches (one the user removed, or every folder once "files" is off) and
+ * still returns them, with the original file's path as their location.
+ */
+export function isInsideFolders(location: string, folders: readonly string[]): boolean {
+  if (!isAbsolute(location)) return false
+  return folders.some((folder) => {
+    const rel = relative(resolve(folder), resolve(location))
+    return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+  })
 }
