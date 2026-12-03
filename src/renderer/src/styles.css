@@ -27,6 +27,8 @@
   --color-mint: #33f5c1;
   --color-mint-soft: rgb(51 245 193 / 0.12);
   --color-mint-line: rgb(51 245 193 / 0.45);
+  /* Warnings and errors: amber, readable on the dark panels. */
+  --color-warn: rgb(252 211 77 / 0.9);
 
   --radius-control: 6px;
   --radius-card: 10px;

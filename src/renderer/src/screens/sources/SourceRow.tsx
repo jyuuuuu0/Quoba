@@ -12,6 +12,7 @@ import { useSettings } from '@/stores/settings'
 import { useSources } from '@/stores/sources'
 import { ToolConnect } from './ToolConnect'
 import { GithubSetup } from './GithubSetup'
+import { GmailSetup } from './GmailSetup'
 import { KakaoImport } from './KakaoImport'
 
 const inputClass =
@@ -30,7 +31,7 @@ function Badge({
         'inline-flex items-center gap-1.5 text-xs',
         tone === 'good' && 'text-fg-muted',
         tone === 'muted' && 'text-fg-subtle',
-        tone === 'warn' && 'text-amber-300/90'
+        tone === 'warn' && 'text-warn'
       )}
     >
       <span
@@ -39,7 +40,7 @@ function Badge({
           'size-1.5 rounded-full',
           tone === 'good' && 'bg-mint',
           tone === 'muted' && 'bg-fg-faint',
-          tone === 'warn' && 'bg-amber-300/90'
+          tone === 'warn' && 'bg-warn'
         )}
       />
       {children}
@@ -121,7 +122,6 @@ function SetupFields({ source }: { source: SourceDefinition }): React.JSX.Elemen
   const options = useSettings((state) => state.settings?.sources[source.id]) ?? { enabled: false }
   const save = useSources((state) => state.save)
   const [feeds, setFeeds] = useState((options.feeds ?? []).join('\n'))
-  const [account, setAccount] = useState(options.account ?? '')
 
   switch (source.id) {
     case 'files':
@@ -168,26 +168,7 @@ function SetupFields({ source }: { source: SourceDefinition }): React.JSX.Elemen
     case 'kakaotalk':
       return <KakaoImport />
     case 'mail':
-      return (
-        <form
-          className="flex gap-2"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void save('mail', { account: account.trim() || 'default' })
-          }}
-        >
-          <input
-            className={inputClass}
-            value={account}
-            onChange={(event) => setAccount(event.target.value)}
-            placeholder={t('sources.mail.accountPlaceholder')}
-            aria-label={t('sources.mail.account')}
-          />
-          <Button type="submit" size="sm">
-            {t('common.save')}
-          </Button>
-        </form>
-      )
+      return <GmailSetup />
     default:
       return null
   }

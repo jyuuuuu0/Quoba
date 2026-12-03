@@ -172,7 +172,9 @@ async function configureOnce(next: Settings, generation: number): Promise<void> 
     ...raw
   } = lib.readRawConfigObject(configPath)
   const datasources = Object.fromEntries(
-    Object.entries(buildDatasources(next, cliPaths())).filter(([id]) => !unavailable.has(id))
+    Object.entries(buildDatasources(next, cliPaths(), dirname(autoragHome))).filter(
+      ([id]) => !unavailable.has(id)
+    )
   )
   const previous = readOwnExcludes()
   const current = Array.isArray(configured)
@@ -211,6 +213,8 @@ function requireLite(): Lite {
 
 // Refreshes run one at a time, so an earlier run cannot report `ready` while a later one indexes.
 let refreshQueue: Promise<unknown> = Promise.resolve()
+// The latest configure, so `idle` can wait for it.
+let configuring: Promise<void> = Promise.resolve()
 
 function refresh(force = false): Promise<EngineStatus> {
   const run = refreshQueue.then(() => runRefresh(force))
@@ -464,7 +468,12 @@ async function probeSources(): Promise<SourceProbe[]> {
 const handlers: {
   [M in EngineMethod]: (params: EngineMethods[M]['params']) => Promise<EngineMethods[M]['result']>
 } = {
-  configure: ({ settings: next }) => configure(next),
+  configure: ({ settings: next }) => (configuring = configure(next)),
+  idle: async () => {
+    // A refresh queued before a configure finished could still use the previous datasources.
+    await configuring.catch(() => undefined)
+    await refreshQueue
+  },
   refresh: ({ force }) => refresh(force),
   status: async () => status,
   search,

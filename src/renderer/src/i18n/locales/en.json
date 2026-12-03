@@ -114,8 +114,25 @@
       "feeds": "Feed URLs, one per line"
     },
     "mail": {
-      "account": "Mail account",
-      "accountPlaceholder": "Account name set up in mailcrawl"
+      "email": "Gmail address",
+      "emailPlaceholder": "you@gmail.com",
+      "appPassword": "App password",
+      "appPasswordPlaceholder": "16-letter app password (kept in your OS's secure storage)",
+      "intro": "Sign in with an app password: Google's own password for one app, which you can revoke at any time. Your account needs 2-Step Verification for it.",
+      "createAppPassword": "Create an app password",
+      "connect": "Connect Gmail",
+      "working": "Connecting… the first import can take a few minutes.",
+      "connectedAs": "Connected as {{email}}. New mail is imported whenever Quoba indexes.",
+      "imported_one": "Imported {{count}} message.",
+      "imported_other": "Imported {{count}} messages.",
+      "syncLater": "Signed in, but the first import did not finish. Quoba keeps importing while it indexes.",
+      "archiveBlocked": "Signed in, but the previous account's archived mail could not be removed, so mail stays off. Restart Quoba and connect again.",
+      "change": "Use another account",
+      "errors": {
+        "login": "Gmail did not accept this sign-in. Check the address and the app password, and that IMAP is on in Gmail's settings.",
+        "node": "Mail needs Node.js 24 or later to install its connector. Install Node.js from nodejs.org and try again.",
+        "other": "Could not connect Gmail."
+      }
     },
     "kakao": {
       "open": "Import chats",
@@ -273,7 +290,11 @@
     "placeholder": "A topic, e.g. presentation date",
     "idleTitle": "Follow one topic over time",
     "idleBody": "Type a topic and Quoba lines up what everyone said about it across all your apps, day by day — handy for seeing how a plan changed.",
-    "topics": ["presentation date", "meeting place", "budget"],
+    "topics": [
+      "presentation date",
+      "meeting place",
+      "budget"
+    ],
     "preview": [
       {
         "day": "Nov 18",

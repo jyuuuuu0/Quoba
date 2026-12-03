@@ -48,6 +48,8 @@ export interface SourceSettings {
   feeds?: string[]
   /** Mail account name configured in mailcrawl. */
   account?: string
+  /** Gmail address Quoba connected, whose app password is kept in the OS's secret store. */
+  email?: string
   /** Short summary of what this source holds; helps AutoRAG decide where to look. */
   description?: string
   /** Chats imported from export files (KakaoTalk). */

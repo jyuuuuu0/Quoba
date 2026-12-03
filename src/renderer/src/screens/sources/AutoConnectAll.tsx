@@ -77,7 +77,7 @@ export function AutoConnectAll(): React.JSX.Element | null {
         </ul>
       )}
       {error && (
-        <p role="alert" className="m-0 text-xs text-amber-300/90">
+        <p role="alert" className="m-0 text-xs text-warn">
           {error}
         </p>
       )}

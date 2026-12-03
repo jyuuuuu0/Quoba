@@ -31,6 +31,11 @@ export interface ToolRelease {
   checksums: readonly string[]
   /** Operating systems the project publishes builds for. */
   platforms: readonly NodeJS.Platform[]
+  /**
+   * For a project that publishes no checksum file: each archive and its SHA-256, pinned here from
+   * the release's asset digests and keyed `<platform>-<arch>` as Node names them.
+   */
+  pinned?: Partial<Record<string, { archive: string; sha256: string }>>
 }
 
 const EVERY_OS = ['win32', 'darwin', 'linux'] as const
@@ -67,6 +72,40 @@ export const NOTCRAWL: ToolRelease = {
   repo: 'openclaw/notcrawl',
   checksums: ['sha256sums.txt'],
   platforms: ['darwin', 'linux']
+}
+
+/**
+ * The IMAP client mailcrawl reads mail through. Pinned to 2.x: 3.0 prints `message read --raw`
+ * under `--json` in a shape mailcrawl 0.3 does not read.
+ */
+export const HIMALAYA: ToolRelease = {
+  name: 'himalaya',
+  version: '2.2.1',
+  repo: 'pimalaya/himalaya',
+  checksums: [],
+  platforms: EVERY_OS,
+  pinned: {
+    'win32-x64': {
+      archive: 'himalaya.x86_64-windows.zip',
+      sha256: '34ef6f148834aeafa2c9a558ec144a678fb12dcfcc618786b0eaeceb52794e00'
+    },
+    'darwin-x64': {
+      archive: 'himalaya.x86_64-darwin.tgz',
+      sha256: '24e226bc6bccfeadc89608953ffc0fcb46623d1d4cd4689734cbace243cc8d2e'
+    },
+    'darwin-arm64': {
+      archive: 'himalaya.aarch64-darwin.tgz',
+      sha256: 'a5d97a1f7bbca45e58bddde3f9f17325f614c9cd6d5f17fabf38ddcb030869ab'
+    },
+    'linux-x64': {
+      archive: 'himalaya.x86_64-linux.tgz',
+      sha256: '5c5ba2724c162f82d0a0c71b6c03224ed44f8bef7b14ace5da0635d3af2665a0'
+    },
+    'linux-arm64': {
+      archive: 'himalaya.aarch64-linux.tgz',
+      sha256: '1dc21c3dd6d948929e22e5cae49b9d0b3b30ff88fafd4493fd4460c6252e9d90'
+    }
+  }
 }
 
 /** Where installed tools live; the engine puts this folder first on its PATH. */
@@ -150,10 +189,15 @@ export async function installTool(tool: ToolRelease): Promise<string> {
   if (!tool.platforms.includes(process.platform)) {
     throw new Error(`${tool.name} has no release for ${process.platform}`)
   }
-  const { os, arch } = releaseTarget()
   const base = `https://github.com/${tool.repo}/releases/download/v${tool.version}`
-  const picked = pickArchive((await downloadChecksums(base, tool.checksums)).toString('utf8'), tool, os, arch)
-  if (!picked) throw new Error(`${tool.name} ${tool.version} has no release for ${os}/${arch}`)
+  const picked = tool.pinned
+    ? tool.pinned[`${process.platform}-${process.arch}`]
+    : await (async () => {
+        const { os, arch } = releaseTarget()
+        return pickArchive((await downloadChecksums(base, tool.checksums)).toString('utf8'), tool, os, arch)
+      })()
+  if (!picked)
+    throw new Error(`${tool.name} ${tool.version} has no release for ${process.platform}/${process.arch}`)
   const { archive } = picked
   const bytes = await download(`${base}/${archive}`)
   const actual = createHash('sha256').update(bytes).digest('hex')

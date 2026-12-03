@@ -25,6 +25,29 @@ describe('buildDatasources', () => {
     })
   })
 
+  it("keeps mail in Quoba's data folder, and reads a connected Gmail account through its config", () => {
+    const settings = defaultSettings('en')
+    settings.sources = { mail: { enabled: true, account: 'gmail', email: 'me@gmail.com' } }
+    const dataDir = join('/data', 'Quoba')
+    expect(buildDatasources(settings, {}, dataDir).mail?.connector).toEqual({
+      account: 'gmail',
+      mailbox: 'INBOX',
+      binaryPath: 'mailcrawl',
+      dataDir: join(dataDir, 'mail', 'archive'),
+      himalayaConfig: join(dataDir, 'mail', 'himalaya.toml')
+    })
+    settings.sources = { mail: { enabled: true, account: 'personal' } }
+    expect(buildDatasources(settings, {}, dataDir).mail?.connector).not.toHaveProperty('himalayaConfig')
+  })
+
+  it('searches Discord by full text, since discrawl embeddings are off by default', () => {
+    const settings = defaultSettings('en')
+    settings.sources = { discord: { enabled: true } }
+    expect(buildDatasources(settings)).toEqual({
+      discord: { type: 'discord', connector: { defaultMode: 'fts' } }
+    })
+  })
+
   it('never puts a token value in the config', () => {
     const settings = defaultSettings('en')
     settings.sources = { github: { enabled: true, repos: ['a/b'] } }
