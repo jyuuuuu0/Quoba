@@ -12,7 +12,7 @@ import { importKakaoFiles, removeImport } from './chat-import'
 import type { EngineClient } from './engine'
 import { describeAccount, ghCliToken } from './github'
 import { connectSource, failureReason } from './auto-connect'
-import { claimArchive, connectGmail, syncGmail } from './mail'
+import { claimArchive, syncGmail, verifyGmail } from './mail'
 import type { PromiseStore } from './promise-store'
 import type { Secrets } from './secrets'
 import type { SettingsStore } from './settings-store'
@@ -95,9 +95,18 @@ export function registerIpc({
   onSettingsChanged
 }: IpcDeps): void {
   handle('settings:get', () => store.get())
+  // Set while a Gmail connection imports into the mail archive: mail stays off until it is done.
+  let importingMail = false
   handle('settings:update', (params) => {
     const previous = store.get()
     const patch = settingsPatch.parse(params)
+    const mail = patch.sources?.mail
+    if (mail) {
+      // Only connecting Gmail decides which address the managed config and archive belong to.
+      mail.email = previous.sources.mail?.email
+      // Switching mail on mid-import would let AutoRAG read the archive while it is written.
+      if (importingMail) mail.enabled = false
+    }
     // Register first, so a shortcut another app owns is never saved as if it worked.
     if (patch.globalShortcut !== undefined && !registerGlobalShortcut(patch.globalShortcut)) {
       throw new Error('global-shortcut-unavailable')
@@ -191,33 +200,67 @@ export function registerIpc({
       .object({ email: z.email().max(320), appPassword: z.string().trim().min(1).max(200) })
       .parse(params)
     return exclusive(async () => {
-      await connectGmail(email, appPassword)
-      // AutoRAG's own mail sync must not run while the archive is claimed and imported: switch mail
-      // off, and wait until the engine has adopted that and finished any indexing already running.
-      const before = store.get()
-      if (before.sources.mail?.enabled) {
-        const off = store.update({ sources: { mail: { ...before.sources.mail, enabled: false } } })
-        broadcast('settings:changed', off)
-        await engine.request('configure', { settings: off })
-      }
-      await engine.request('idle', {})
-      let messages = 0
-      let syncError: string | undefined
+      const verified = await verifyGmail(email, appPassword)
+      importingMail = true
+      let activated = false
+      const wasOn = store.get().sources.mail?.enabled === true
       try {
-        claimArchive(email)
-        messages = await syncGmail()
+        // Nothing may read the mail config or archive while they change: switch mail off, and wait
+        // until the engine has adopted that and finished any indexing already running.
+        const before = store.get()
+        if (wasOn) {
+          const off = store.update({ sources: { mail: { ...before.sources.mail, enabled: false } } })
+          broadcast('settings:changed', off)
+          await engine.request('configure', { settings: off })
+        }
+        await engine.request('idle', {})
+        await verified.activate()
+        activated = true
+        const connected = (enabled: boolean): void => {
+          const previous = store.get()
+          const next = store.update({
+            sources: { mail: { ...previous.sources.mail, enabled, account: GMAIL_ACCOUNT, email } }
+          })
+          onSettingsChanged(previous)
+          broadcast('settings:changed', next)
+        }
+        try {
+          claimArchive(email)
+        } catch (error) {
+          // The sign-in is in use, but the archive may still hold another account's mail: keep
+          // mail off so it is never indexed under this account.
+          connected(false)
+          return { messages: 0, syncError: failureReason(error), mailOff: true }
+        }
+        let messages = 0
+        let syncError: string | undefined
+        try {
+          messages = await syncGmail()
+        } catch (error) {
+          syncError = failureReason(error)
+        }
+        // The sign-in was checked and the archive is this account's, so mail is on even if the first
+        // import did not finish: indexing continues it.
+        importingMail = false
+        connected(true)
+        await afterConnect([])
+        return syncError === undefined ? { messages } : { messages, syncError }
       } catch (error) {
-        syncError = failureReason(error)
+        // Failed before the checked sign-in went into use: drop it, and the old connection stays
+        // as it was, switched back on if it was.
+        if (!activated) {
+          await verified.discard()
+          if (wasOn) {
+            const previous = store.get()
+            const next = store.update({ sources: { mail: { ...previous.sources.mail, enabled: true } } })
+            onSettingsChanged(previous)
+            broadcast('settings:changed', next)
+          }
+        }
+        throw error
+      } finally {
+        importingMail = false
       }
-      // The sign-in was checked, so the account is connected even if the first import did not finish.
-      const previous = store.get()
-      const next = store.update({
-        sources: { mail: { ...previous.sources.mail, enabled: true, account: GMAIL_ACCOUNT, email } }
-      })
-      onSettingsChanged(previous)
-      broadcast('settings:changed', next)
-      await afterConnect([])
-      return syncError === undefined ? { messages } : { messages, syncError }
     })
   })
   // KakaoTalk export imports live next to AutoRAG's home, where the engine adds them to its folders.

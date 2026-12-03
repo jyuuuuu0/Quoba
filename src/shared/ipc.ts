@@ -54,7 +54,8 @@ export interface QuobaInvoke {
    */
   'mail:connectGmail': {
     params: { email: string; appPassword: string }
-    result: { messages: number; syncError?: string }
+    /** `mailOff`: the old archive could not be cleared, so mail stays off for this account. */
+    result: { messages: number; syncError?: string; mailOff?: boolean }
   }
   'sources:pickFolder': { params: void; result: string | null }
   /** Opens a file picker for KakaoTalk export (.txt) files and imports the chosen ones. */

@@ -12,7 +12,7 @@ const APP_PASSWORDS_URL = 'https://myaccount.google.com/apppasswords'
 
 type Outcome =
   | { state: 'idle' | 'working' }
-  | { state: 'done'; messages: number; syncError?: string }
+  | { state: 'done'; messages: number; syncError?: string; mailOff?: boolean }
   | { state: 'failed'; error: 'login' | 'node' | 'other'; detail?: string }
 
 /** Turns the main process's error (`gmail-login-failed: <reason>`, `mail-needs-node`) into a message. */
@@ -115,9 +115,11 @@ export function GmailSetup(): React.JSX.Element {
       )}
       {outcome.state === 'done' && (
         <p role="status" className="m-0 text-xs text-fg-subtle">
-          {outcome.syncError === undefined
-            ? t('sources.mail.imported', { count: outcome.messages })
-            : t('sources.mail.syncLater')}
+          {outcome.mailOff
+            ? t('sources.mail.archiveBlocked')
+            : outcome.syncError === undefined
+              ? t('sources.mail.imported', { count: outcome.messages })
+              : t('sources.mail.syncLater')}
         </p>
       )}
       {outcome.state === 'done' && outcome.syncError && (

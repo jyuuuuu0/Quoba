@@ -192,14 +192,22 @@ function writeAtomic(path: string, content: string): void {
 /** Google's app passwords are 16 letters; allow some slack, but nothing that needs quoting. */
 const APP_PASSWORD = /^[A-Za-z0-9]{8,64}$/
 
+/** A sign-in Gmail accepted, not yet in use. */
+export interface VerifiedGmail {
+  /** Switches the config in use to the checked one (one rename) and retires the old password. */
+  activate(): Promise<void>
+  /** Drops the checked config and its password, leaving the connection in use as it was. */
+  discard(): Promise<void>
+}
+
 /**
- * Connects a Gmail account with an app password: installs mailcrawl and himalaya when needed,
- * stores the password in the slot not in use and checks that Gmail accepts it with a trial config.
- * Only then does the config in use switch to it (one rename), so a failed or interrupted attempt
- * leaves an earlier connection as it was. Throws `gmail-login-failed: <reason>` when Gmail refuses,
- * and `mail-needs-node` when mailcrawl is missing and npm cannot install it.
+ * Checks a Gmail account's app password: installs mailcrawl and himalaya when needed, stores the
+ * password in the slot not in use and asks Gmail to accept it with a trial config. Nothing in use
+ * changes until `activate`, so the caller can first stop whatever reads the current config. Throws
+ * `gmail-login-failed: <reason>` when Gmail refuses, and `mail-needs-node` when mailcrawl is
+ * missing and npm cannot install it.
  */
-export async function connectGmail(email: string, appPassword: string): Promise<void> {
+export async function verifyGmail(email: string, appPassword: string): Promise<VerifiedGmail> {
   // Google shows app passwords in groups of four; the spaces are not part of it.
   const password = appPassword.replace(/\s+/g, '')
   if (!APP_PASSWORD.test(password)) throw new Error('gmail-login-failed: not an app password')
@@ -224,14 +232,21 @@ export async function connectGmail(email: string, appPassword: string): Promise<
       // Only the message crosses IPC: keep himalaya's reason in it for the screen to show.
       throw new Error(`gmail-login-failed: ${failureReason(error)}`, { cause: error })
     })
-    // Accepted: the checked config becomes the one in use, in one step.
-    renameSync(trialConfig, himalayaConfig)
   } catch (error) {
     rmSync(trialConfig, { force: true })
     await clearSlot(root, slot)
     throw error
   }
-  if (active) await clearSlot(root, active)
+  return {
+    activate: async () => {
+      renameSync(trialConfig, himalayaConfig)
+      if (active) await clearSlot(root, active)
+    },
+    discard: async () => {
+      rmSync(trialConfig, { force: true })
+      await clearSlot(root, slot)
+    }
+  }
 }
 
 /** The file naming the account whose mail the archive holds. */
