@@ -2,7 +2,7 @@
  * Engine process. Runs AutoRAG in an Electron utility process so indexing and search
  * never block the window. The main process talks to it through `EngineRequest` messages.
  */
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type {
@@ -23,6 +23,7 @@ import {
   importedChatRoot,
   narrowToSources
 } from './config'
+import { findGeneratedFolders, mergeExcludePaths } from './exclude'
 import { findCli, findExecutable, probeSource } from './probe'
 import {
   expandImportedChat,
@@ -100,24 +101,101 @@ function enabledUnavailable(): string[] {
   return settings ? Object.keys(buildDatasources(settings)).filter((id) => unavailable.has(id)) : []
 }
 
-async function configure(next: Settings): Promise<void> {
+/** Where Quoba records the `excludePaths` it wrote, to tell them from ones it did not write. */
+const ownExcludesPath = join(autoragHome, 'quoba-excludes.json')
+
+/** Replaces the record in one rename, so an interrupted write never leaves it truncated. */
+function writeOwnExcludes(paths: readonly string[]): void {
+  const partial = `${ownExcludesPath}.partial`
+  writeFileSync(partial, JSON.stringify(paths))
+  renameSync(partial, ownExcludesPath)
+}
+
+function readOwnExcludes(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(ownExcludesPath, 'utf8'))
+    return Array.isArray(parsed) ? parsed.filter((path): path is string => typeof path === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+// Counts configure calls, so one that waited on the folder walk never overwrites a later one.
+let configureGeneration = 0
+// The newest configure: an older call that was overtaken resolves only once this one has.
+let latestConfigure: Promise<void> = Promise.resolve()
+
+function configure(next: Settings): Promise<void> {
+  const run = configureOnce(next, ++configureGeneration)
+  latestConfigure = run
+  return run
+}
+
+/** How long a folder walk's result is reused for the same chosen folders. */
+const EXCLUDE_SCAN_TTL_MS = 5 * 60_000
+let lastScan: { key: string; at: number; found: Awaited<ReturnType<typeof findGeneratedFolders>> } | undefined
+
+/**
+ * Dependency and build folders inside the chosen folders (a code project's node_modules can hold
+ * hundreds of thousands of files), so each refresh does not walk them again. Settings changes
+ * that leave the chosen folders as they were (a shortcut, a switch) reuse a recent walk.
+ */
+async function generatedFolders(chosen: string[]): ReturnType<typeof findGeneratedFolders> {
+  const key = JSON.stringify(chosen)
+  if (lastScan && lastScan.key === key && Date.now() - lastScan.at < EXCLUDE_SCAN_TTL_MS)
+    return lastScan.found
+  const found = await findGeneratedFolders(chosen)
+  if (found.complete) lastScan = { key, at: Date.now(), found }
+  return found
+}
+
+async function configureOnce(next: Settings, generation: number): Promise<void> {
   settings = next
   const lib = await librarian()
+  const chosen = buildSearchPaths(next, importsDir)
+  const found = await generatedFolders(chosen)
+  // A later configure started meanwhile: it writes the config from the newer settings. Resolve
+  // with it, so whoever waits on this call sees the engine configured.
+  if (generation !== configureGeneration) return latestConfigure
+  // From here on nothing waits, so reading and writing the config cannot interleave with another call.
   // With no folders chosen, point AutoRAG at an empty folder so it indexes chats and mail only.
   const emptyRoot = join(autoragHome, 'empty')
   mkdirSync(emptyRoot, { recursive: true })
-  const chosen = buildSearchPaths(next, importsDir)
   const searchPaths = chosen.length > 0 ? chosen : [emptyRoot]
   if (!existsSync(configPath)) lib.writeDefaultConfig(configPath, { searchPaths }, { env, cwd: autoragHome })
   // writeDefaultConfig pins the AI provider that was available when the file was created
   // (OpenRouter before sign-in). Drop those pins so AutoRAG picks Dazzi once the user signs in.
-  const { jev: _jev, queryDecomposition: _queryDecomposition, ...raw } = lib.readRawConfigObject(configPath)
+  const {
+    jev: _jev,
+    queryDecomposition: _queryDecomposition,
+    excludePaths: configured,
+    ...raw
+  } = lib.readRawConfigObject(configPath)
   const datasources = Object.fromEntries(
     Object.entries(buildDatasources(next, cliPaths(), dirname(autoragHome))).filter(
       ([id]) => !unavailable.has(id)
     )
   )
-  lib.writeConfigObject(configPath, { ...raw, searchPaths, datasources })
+  const previous = readOwnExcludes()
+  const current = Array.isArray(configured)
+    ? configured.filter((path): path is string => typeof path === 'string')
+    : []
+  const excludePaths = mergeExcludePaths({ configured: current, previous, found, roots: chosen })
+  // Which entries are Quoba's: everything but what someone else put there. Recorded before the
+  // config is written, together with last run's, so a failure between the two writes never makes
+  // Quoba's own entries look like someone else's on the next run.
+  const previousSet = new Set(previous)
+  const others = new Set(current.filter((path) => !previousSet.has(path)))
+  const own = excludePaths.filter((path) => !others.has(path))
+  writeOwnExcludes([...new Set([...previous, ...own])])
+  lib.writeConfigObject(configPath, {
+    ...raw,
+    searchPaths,
+    datasources,
+    // AutoRAG rejects an empty list.
+    ...(excludePaths.length > 0 ? { excludePaths } : {})
+  })
+  writeOwnExcludes(own)
   lite = lib.createAutoRAGLite({ env, cwd: autoragHome })
   if (status.state === 'starting') setStatus({ state: 'ready' })
   // Check the CLIs once per launch, without blocking startup, so a missing one is skipped even
